@@ -1,6 +1,8 @@
 # License and provenance
 
-**[MIT](LICENSE)** applies to the OnePicLive source, documentation, and the original Mira demo drawing in this repository. It does not grant rights to a user's artwork or to third-party software, marks or distribution channels. Keep the MIT notice when redistributing the software or substantial portions of it.
+**[MIT](LICENSE)** applies to the OnePicLive source, documentation text, and the original Mira demo drawing in this repository. It does not grant rights to a user's artwork or to third-party software, marks or distribution channels. Keep the MIT notice when redistributing the software or substantial portions of it.
+
+**Screenshots.** `docs/asuka-studio.jpg` and `docs/asuka-quickstart.jpg` show a fan-art portrait of Asuka for demonstration only. The depicted character and its design belong to their respective rights holders. They are not offered under MIT. No source art, editable project or model of that character is distributed.
 
 ## What ships
 
@@ -14,4 +16,4 @@
 - Node.js builds the standalone file; Python, NumPy and JPype1 are needed only for layout regeneration. Playwright is an optional development test tool. None of these packages are shipped to a browser.
 - The project is independent of Live2D Inc. and VTube Studio. Product and format names describe intended compatibility, not endorsement. The separately obtained [Cubism SDK](https://www.live2d.com/en/sdk/) and [Cubism Editor](https://www.live2d.com/en/cubism/) and any host application have their own terms. Check the applicable [Live2D agreements](https://www.live2d.com/en/sdk/license/) and your artwork rights before integration, publication or commercial use.
 
-本仓库的原创代码和示例采用 MIT。用户画稿、外部制作工具、SDK、编辑器及其发布许可分别处理。网页不附带官方 SDK、第三方角色或模型权重。
+本仓库的原创代码和原创示例 Mira 采用 MIT。两张介绍截图中的明日香同人形象仅作展示，不在 MIT 授权范围内。用户画稿、外部制作工具、SDK、编辑器及其发布许可分别处理。网页不附带官方 SDK、第三方角色或模型权重。

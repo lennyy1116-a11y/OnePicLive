@@ -4,7 +4,9 @@
 
 [**打开在线版**](https://lennyy1116-a11y.github.io/OnePicLive/)　·　[**下载离线版**](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest/download/OnePicLive.html)　·　[示例模型](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest/download/OnePicLive-Mira.zip)　·　[English](#english)
 
-![OnePicLive 工作台，原创示例 Mira](docs/studio.jpg)
+![OnePicLive 工作台实拍：明日香 · 来信](docs/asuka-studio.jpg)
+
+> 展示图使用「明日香 · 来信」同人立绘，来自实际标点与预览。角色仅作界面演示；网站内置和可下载的模型示例是原创角色 Mira。
 
 ## 先用示例试一次
 
@@ -14,7 +16,7 @@
 4. 检查预估的三个点。偏了就选 **重新点三处**，依次点**画面左眼 → 画面右眼 → 嘴中心**。框住睫毛和嘴线，避开眉毛。用 **检查闭眼 / 检查张嘴** 看拆层效果，调整范围后点 **应用并预览**。
 5. 点 **保存工程** 留下 `.onepic`，以后用 **打开图片** 继续改。刷新、关页或换图前记得保存。
 
-![单图操作：三点定位、闭眼检查、张嘴检查、模型输出](docs/quickstart.jpg)
+![明日香操作示例：三点定位、闭眼检查、张嘴检查、模型输出](docs/asuka-quickstart.jpg)
 
 **离线用法：** 下载 `OnePicLive.html`，在电脑上用新版浏览器打开即可。如果浏览器只显示代码，请从 [Releases](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest) 下载压缩版，先解压。也可以在在线版点「下载离线版」。源代码压缩包需完整解压后打开 `index.html`。
 
@@ -43,5 +45,7 @@ Open a front-facing illustration with both eyes open and lips closed. Check the 
 All processing runs in the browser. No sign-in, API key, model weights, analytics, or image upload. A modern desktop browser is recommended. The app supports PNG, JPEG and WebP. Save a **.onepic** project to resume editing. The project includes your normalized image, even when background removal is enabled.
 
 This is a starter portrait rig, not full-body rigging or generative inpainting. Hair and shoulder motion use regional warps. The seven-layer PSD is editable artwork, **not** a Cubism Editor project. No `.cmo3` or `.can3` export. The preview uses its own renderer; VTube Studio face tracking has not been tested on device.
+
+The Asuka fan-art screenshots illustrate the workflow only. The bundled and downloadable example is our original character Mira. No Asuka model or project files are included.
 
 [Build and test](docs/DEVELOPMENT.md) · [License](LICENSE) · [Third-party notice](THIRD_PARTY.md)
