@@ -7,7 +7,7 @@
 ## What ships
 
 - The editor and its offline build include the original Mira drawing, three blank layouts, and the hand-off kit. The project's own separable hand, sleeve and envelope artwork (`assets/letter-hand.png`) and room backdrop (`assets/sunset.jpg`) are supplied for reuse, modification and export under the repository license to the extent of the contributors' rights. This does not license any underlying third-party character. Some artwork used image-generation assistance.
-- The website additionally loads two prepared Asuka demonstration images. These images, the standalone fan performance, and their character design are excluded from the reusable kit. No CDN, AI weights, SDK or server is needed to run the offline editor.
+- The website additionally loads two prepared Asuka demonstration images and a matching brow, eye and fringe region guide. These images, the standalone fan performance, and their character design are excluded from the reusable kit. No CDN, AI weights, SDK or server is needed to run the offline editor.
 - `src/basis.js`, `src/handbasis.js` and `src/freebasis.js` are data, not an SDK. The topology, UV layout, parameter names, opacity curves and mesh order originate in `src/rig.js`, `src/hands.js`, `src/skeleton.js` and `src/bodyrig.js`. The generator builds two synthetic rigs, identifies their numeric warp fields and clears them. No existing character model is a template.
 - Generated portraits incorporate the image you select. You are responsible for having the right to use and share it. The project file embeds the normalized input, including areas you chose to remove from the output. Treat project files as private artwork.
 

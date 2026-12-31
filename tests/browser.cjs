@@ -98,6 +98,14 @@ async function exercise(browser){
   const unit=Math.min(box.width-8,box.height-96)*.90625/800;
   for(const [x,y]of [[175,340],[345,340],[260,450]])
     await page.mouse.click(box.x+box.width/2+(x-300)*unit,box.y+box.height/2+(y-400)*unit);
+  await click('#faceCuts');
+  await click('[data-owner="0"]');
+  const zone=await page.locator('#faceView').boundingBox();
+  const paint=()=>page.mouse.click(zone.x+zone.width*.51,zone.y+zone.height*.1);
+  await paint();await click('#faceUndo');
+  assert.ok(await page.locator('#faceUndo').isDisabled());
+  await paint();await click('[data-view="lift"]');await click('[data-view="blink"]');
+  await click('#faceApply');
   await click('[data-probe="voice"]');
   await page.locator('#range-mouthHeight').press('ArrowRight');
   await click('#apply');await ready();
@@ -107,8 +115,10 @@ async function exercise(browser){
   await page.locator('#range-AngleX').press('End');
   const project=await take('#save','Portrait.onepic');
   const data=JSON.parse(project);
-  assert.equal(data.format,'OnePicLive/2');
+  assert.equal(data.format,'OnePicLive/3');
   assert.equal(data.settings.mouthHeight,1.01);
+  assert.ok(data.face.guide.startsWith('data:image/png;base64,'));
+  assert.deepEqual(data.face.frame,[...data.settings.right,...data.settings.left]);
   assert.ok(Math.abs(data.settings.mouth[0]-465.6)<1);
   await click('#sample');
   await page.waitForFunction(()=>/Mira|明日香/.test(document.getElementById('name').textContent));
@@ -124,7 +134,7 @@ async function exercise(browser){
   const psd=await take('#psd','Portrait.psd');
   assert.equal(psd.toString('ascii',0,4),'8BPS');
   assert.equal(psd.readUInt32BE(14),2048);
-  assert.equal(psd.readInt16BE(42),-7);
+  assert.equal(psd.readInt16BE(42),-10);
 
   // The hand-off and free rig are independent exports. Both work offline.
   await click('[data-template="letter"]');await ready();

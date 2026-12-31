@@ -12,7 +12,8 @@ globalThis.OnePic = (() => {
     AngleX: [-30,30,0], AngleY: [-30,30,0], AngleZ: [-30,30,0],
     BodyAngleX: [-10,10,0], Breath: [0,1,0],
     EyeROpen: [0,1,1], EyeLOpen: [0,1,1], EyeBallX: [-1,1,0], EyeBallY: [-1,1,0],
-    MouthOpenY: [0,1,0], MouthForm: [-1,1,0], HairFront: [-1,1,0]
+    MouthOpenY: [0,1,0], MouthForm: [-1,1,0], HairFront: [-1,1,0],
+    BrowRY: [-1,1,0], BrowLY: [-1,1,0], BrowSoft: [0,1,0]
   };
   const neutral = Object.fromEntries(Object.entries(ids).map(([k,v]) => [k, v[2]]));
   const span = [-64,-64,1152,1152];
@@ -32,15 +33,20 @@ globalThis.OnePic = (() => {
   // Left/right mean the character's own side, never the viewer's.
   for (const [side,col] of [['R',0],['L',0.5]]) {
     const key = 'Eye'+side+'Open';
-    warp('Eye'+side,'Fringe',12,8,[[key,[0,.32,.72,1]],'EyeBallX','EyeBallY']);
-    warp('Lash'+side,'Fringe',8,4,[]);
+    warp('Eye'+side,'Face',16,10,[[key,[0,.32,.72,1]],'EyeBallX','EyeBallY']);
+    warp('Lash'+side,'Face',8,4,[]);
+    warp('Brow'+side,'Face',12,5,['Brow'+side+'Y','BrowSoft']);
     mesh('Eye'+side,'Eye'+side,16,12,[1,col,0,.5,.25],[key,[0,.12,.38,1],[0,0,1,1]]);
-    mesh('Lash'+side,'Lash'+side,12,6,[1,col,.25,.5,.25],[key,[0,.12,.38,1],[1,1,0,0]]);
+    mesh('Lash'+side,'Lash'+side,12,6,[1,col,.25,.5,.125],[key,[0,.12,.38,1],[1,1,0,0]]);
   }
-  warp('Lips','Fringe',12,6,['MouthForm']);
-  warp('Voice','Fringe',12,8,[['MouthOpenY',[0,.3,1]],'MouthForm']);
-  mesh('Lips','Lips',16,8,[1,0,.5,.5,.25],['MouthOpenY',[0,.08,.32,1],[1,1,0,0]]);
-  mesh('Voice','Voice',16,8,[1,.5,.5,.5,.25],['MouthOpenY',[0,.04,.32,1],[0,0,1,1]]);
+  warp('Lips','Face',12,6,['MouthForm']);
+  warp('Voice','Face',12,8,[['MouthOpenY',[0,.3,1]],'MouthForm']);
+  mesh('Lips','Lips',16,8,[1,0,.375,.5,.125],['MouthOpenY',[0,.08,.32,1],[1,1,0,0]]);
+  mesh('Voice','Voice',16,8,[1,.5,.375,.5,.125],['MouthOpenY',[0,.04,.32,1],[0,0,1,1]]);
+  for (const [side,col] of [['R',0],['L',.5]])
+    mesh('Brow'+side,'Brow'+side,16,6,[1,col,.5,.5,.125]);
+  warp('Bangs','Fringe',26,15,['HairFront']);
+  mesh('Bangs','Bangs',36,18,[1,0,.625,1,.375]);
   const spec = {size,span,ids,tree,layers};
   const grid = (nx,ny,fn) => {
     const out = new Float32Array((nx+1)*(ny+1)*2);
@@ -70,6 +76,13 @@ globalThis.OnePic = (() => {
       const w=widths[key],h=heights[key];
       areas[key]={center,w,h,c,sn,at:(u,v)=>from(center,(u-.5)*w*1.52,(v-.5)*h*1.64)};
     }
+    // Eye-line coordinates keep the hair, brow and eye UVs registered on tilted art.
+    function zone(center,w,h) {
+      return {center,w:w/1.52,h:h/1.64,c,sn,at:(u,v)=>from(center,(u-.5)*w,(v-.5)*h)};
+    }
+    for(const side of ['R','L'])
+      areas['Brow'+side]=zone(from(s[side==='R'?'right':'left'],0,-.325*d),.99*d,.58*d);
+    areas.Bangs=zone(from([cx,cy],0,-.17*d),2.4*d,1.2*d);
     return {d,cx,cy,c,sn,from,along,areas,mouthY};
   }
 
@@ -97,16 +110,27 @@ globalThis.OnePic = (() => {
         const [u,v]=along(x,y);
         const h=head(x,y)*turn, yaw=a/30, pitch=b/30;
         const depth=Math.exp(-((u/(.9*headRadius))**2+(v/(1.42*d))**2));
-        const nose=Math.exp(-((u/(.225*d))**2+((v-.28*d)/(.25*d))**2));
-        const du=d*h*yaw*(.056+.118*depth+.013*nose);
+        // The midline and chin travel together. Keep the yaw displacement
+        // even in u so opposite turns exchange the near/far cheek widths.
+        const jaw=smooth((v/d-.30)/.66);
+        const rim=smooth((Math.abs(u)/d-.22)/.50);
+        const mid=.052+.088*depth;
+        const du=d*h*yaw*mix(mid,.122,jaw)
+          +d*(s.jawBias||0)*rim*smooth((v/d+.09)/.35)*(1-smooth((v/d-.64)/.4))*head(x,y);
         const dv=-d*h*pitch*(.040+.063*depth);
         return [x+f.c*du-f.sn*dv,y+f.sn*du+f.c*dv];
       },
       Fringe(x,y,a) {
         const [u,v]=along(x,y);
-        const ends=smooth((Math.abs(u)/d-.86)/.46)*smooth((v/d+1.14)/1.33);
-        const fringe=(1-smooth((v/d+.47)/.35))*smooth((v/d+1.72)/.94);
+        const ends=smooth((Math.abs(u)/d-1.04)/.36)*smooth((v/d+1.14)/1.33);
+        const fringe=(1-smooth((v/d+.89)/.28))*smooth((v/d+1.72)/.94);
         return [x+a*turn*s.hair*d*(.042*ends+.017*fringe),y];
+      },
+      Bangs(u,v,lag) {
+        const rooted=smooth((v-.16)/.57)*(1-smooth((v-.79)/.19));
+        const edge=1-smooth((Math.abs(u-.5)-.30)/.155);
+        const dx=lag*s.hair*turn*rooted*edge;
+        return areas.Bangs.at(u+dx*(.012+.004*Math.cos(14*u)),v+dx*.003);
       },
       Lips(u,v,smile) {
         const x=u-.5;
@@ -120,10 +144,15 @@ globalThis.OnePic = (() => {
     for (const side of ['R','L']) {
       const area=areas[side];
       field['Lash'+side]=area.at;
+      field['Brow'+side]=(u,v,b,soft)=>{
+        const outer=(side==='R'?-1:1)*(u-.5);
+        const rise=b*(.074+.022*Math.sin(Math.PI*u))+soft*(.042-.225*outer);
+        return areas['Brow'+side].at(u,v-rise);
+      };
       field['Eye'+side]=(u,v,o,gx,gy)=>{
-        const focus=Math.sin(u*Math.PI)**2*Math.sin(v*Math.PI)**2;
+        const focus=Math.sin(u*Math.PI)**4*Math.sin(v*Math.PI)**4;
         const h=.14+.86*o;
-        return area.at(u+.09*gx*focus,.62+(v-.62)*h-.062*gy*focus*h);
+        return area.at(u+.071*gx*focus,.62+(v-.62)*h-.054*gy*focus*h);
       };
     }
     const grids={};

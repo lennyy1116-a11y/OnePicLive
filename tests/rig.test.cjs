@@ -44,7 +44,45 @@ test('art meshes keep their winding throughout the greeting and control extremes
           MouthOpenY:open,MouthForm:z}).forEach(checkMesh);
       }
     const parts = Object.fromEntries(player.pose({EyeROpen:0,MouthOpenY:1}).map(m=>[m.id,m.opacity]));
-    assert.deepEqual(parts,{Portrait:1,EyeR:0,LashR:1,EyeL:1,LashL:0,Lips:0,Voice:1});
+    assert.deepEqual(parts,{Portrait:1,EyeR:0,LashR:1,EyeL:1,LashL:0,Lips:0,Voice:1,BrowR:1,BrowL:1,Bangs:1});
+  }
+});
+
+test('brows, foreground bangs and eyes never inherit one another’s controls',()=>{
+  const player=new O.Player(O.compile(O.defaults()));
+  const take=p=>Object.fromEntries(player.pose(p).map(m=>[m.id,{xy:m.world.slice(),alpha:m.opacity}]));
+  const eyesClosed={EyeROpen:0,EyeLOpen:0};
+  const neutral=take({}),blink=take(eyesClosed);
+  for(const id of ['BrowR','BrowL','Bangs'])assert.deepEqual(blink[id],neutral[id]);
+  const wind=take({HairFront:1}),raised=take({BrowRY:.7});
+  assert.notDeepEqual(wind.Bangs,neutral.Bangs);
+  assert.notDeepEqual(raised.BrowR,neutral.BrowR);
+  const blowing=take({...eyesClosed,HairFront:1,BrowRY:-1,BrowLY:1});
+  for(const id of ['LashL','LashR'])assert.deepEqual(blink[id],blowing[id]);
+  for(const id of ['EyeL','EyeR','BrowL']){
+    assert.deepEqual(wind[id],neutral[id]);
+    assert.deepEqual(raised[id],neutral[id]);
+  }
+  assert.deepEqual(raised.Bangs,neutral.Bangs);
+  assert.equal(O.spec.layers.at(-1).id,'Bangs');
+});
+
+test('opposite yaw exchanges cheek widths; jaw edits do not fold the face',()=>{
+  const s={...O.defaults(),right:[412,408],left:[612,408],mouth:[512,544]};
+  const player=new O.Player(O.compile(s));
+  const portrait=x=>player.pose({AngleX:x}).find(m=>m.id==='Portrait').world.slice();
+  const a=portrait(-30),b=portrait(30);
+  for(let y=21;y<=39;y++)for(let x=16;x<=32;x++){
+    const j=(65*y+x)*2,k=(65*y+64-x)*2;
+    assert.ok(Math.abs(a[j]+b[k]-1024)<.002);
+    assert.ok(Math.abs(a[j+1]-b[k+1])<.002);
+  }
+  const left=b[(65*30+21)*2],mid=b[(65*30+32)*2],right=b[(65*30+43)*2];
+  assert.ok(mid-left>right-mid);
+  for(const jawBias of [-.12,.12]){
+    const p=new O.Player(O.compile({...s,jawBias,strength:1.3,headSize:.82}));
+    for(const t of [-1,1])p.pose({AngleX:t*30,AngleY:-t*30,AngleZ:t*30,
+      HairFront:t,BrowRY:t,BrowLY:-t,BrowSoft:1}).forEach(checkMesh);
   }
 });
 

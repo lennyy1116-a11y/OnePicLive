@@ -25,6 +25,8 @@
       blink*=1-pulse(t,m-.084,m,m+.048,m+.174);
     p.EyeROpen=p.EyeLOpen=blink;
     p.MouthForm=.21+.15*Math.sin(u);
+    p.BrowRY=.095*Math.sin(u)+.05*(1-blink);p.BrowLY=.08*Math.sin(u)+.05*(1-blink);
+    p.BrowSoft=.23+.09*Math.sin(u);
     if(hello){
       const f=(...ks)=>curve(t,...ks);
       p.EyeBallX=f(0,-.5,.25,-.46,.41,.1,.7,0,2.7,0,2.95,.36,3.65,0);
@@ -35,6 +37,8 @@
       p.MouthForm=f(0,0,.47,-.11,.98,.5,1.69,.73,2.6,.96,3.27,.86,4,.21);
       p.MouthOpenY=f(0,0,.78,0,.96,.49,1.19,.09,1.42,.82,1.62,.21,1.81,.46,2.14,0);
       p.EyeLOpen*=1-pulse(t,2.02,2.13,2.44,2.61);
+      p.BrowRY+=.4*pulse(t,.46,.79,1.13,1.58)+.22*pulse(t,1.98,2.26,2.54,2.96);
+      p.BrowLY+=.34*pulse(t,.58,.9,1.31,1.66)-.26*pulse(t,1.98,2.16,2.41,2.85);
     }
     // The browser approximation is not baked into motions; the runtime uses physics3.
     p.HairFront=.22*Math.sin(2*u-.7)+.025*p.AngleZ;

@@ -29,7 +29,7 @@ Use `BROWSER_PATH` for an existing Chromium executable, `ONEPIC_CPU=1` to force 
 
 ## How a portrait is built
 
-1. `src/portrait.js` pads the longest side into a 2048 square. A contrast/colour heuristic proposes a facial triangle; user corrections win. Two eye areas and a lip area share the eye line's local coordinates. The base is filled using nearby cheek colours. The second atlas stores original features and alternate procedural eyelids/mouth.
+1. `src/portrait.js` pads the longest side into a 2048 square. A contrast/colour heuristic proposes a facial triangle; user corrections win. Two eye areas and a lip area share the eye line's local coordinates. The base is filled using nearby cheek colours. The second atlas contains the two eyes, alternate lids, lips, mouth, brows, and local occluding hair. `src/features.js` estimates masks on a level eye line. `src/featureedit.js` stores brush corrections as an RGB label map (hair, brow, eye) with its anchor frame. The web demo uses a prepared reference map, not an inference result.
 2. `src/rig.js` defines the topology, parameter key values, mesh UV rectangles and opacity curves. It samples a portrait-specific lattice for each keyform. The root is in a 1024-unit canvas; children are local to their parent. A bilinear warp stack drives the preview. `src/render.js` draws the same triangles in WebGL or on CPU.
 3. `src/moc.js` inserts the generated lattice coordinates into an authored, blank fixed-topology layout. It rejects a schema mismatch, unexpected vertex count or non-finite coordinate. No user or external MOC is opened or modified.
 4. `src/motion.js` creates the parameter curves, expressions and runtime configuration. `src/export.js` writes PNG, ZIP and uncompressed RGB/8 PSD. `src/app.js` handles alignment, projects, controls and downloads.
@@ -39,7 +39,7 @@ Use `BROWSER_PATH` for an existing Chromium executable, `ONEPIC_CPU=1` to force 
 - `hands.js`, `sheets.js`, and `cues.js` supply the independent meshes, replacement tiles and motion curves. The portable interactive file uses `letter-template.html` and `stage.js`; it does not include the project or contact a server. The separately authored fan-art example under `showcase/` is not its template.
 - `skeleton.js` defines joint hierarchy, two-link IK, pose interpolation and project checks. `skin.js` assigns pixels with user corrections and builds an atlas. `bodyrig.js` maps the 16 bones plus digit controls to warp grids. `studio.js` is the full-figure editor. `bodymotion.js` writes Action at 30 fps.
 - `reference.js` reads embedded GLB / VRM bone transforms locally, without following URIs. The first clip is sampled at 24 Hz for up to 20 s. Only the projected controls survive in the project. There is no mesh retargeting or 3D generator.
-- `OnePicLive/2` JSON projects can include artwork, an optional cleaned plate, hand atlas, erase strokes, letter text and a body timeline. The reader also accepts v1. Do not publish personal projects.
+- `OnePicLive/3` JSON projects can include artwork, an optional cleaned plate, hand atlas, erase strokes, letter text and a body timeline. The optional `face` object stores the eye frame and its 1024 × 512 PNG guide. The reader also accepts v1 and v2. Do not publish personal projects.
 
 ### Rebuilding only the topology
 

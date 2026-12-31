@@ -7,7 +7,7 @@
 <meta name="description" content="OnePicLive · 从一张正面立绘生成可调的 Live2D 肖像模型。Local portrait rigging, no uploads or API key.">
 <title>OnePicLive · 单图模型工作台</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23006d65'/%3E%3Cpath d='M5 19Q13 3 27 12Q20 29 5 19Z' fill='white'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23006d65'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=020">
+<link rel="stylesheet" href="style.css?v=021">
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -30,7 +30,7 @@
   </div>
   <div class="privacy"><svg class="ico"><use href="#shield"/></svg><span data-en="Images stay on this device">图片仅在本机处理</span></div>
   <nav>
-    <a id="offline" href="dist/OnePicLive.html?v=020" download="OnePicLive.html"><svg class="ico"><use href="#download"/></svg><span data-en="Get offline app">下载离线版</span></a>
+    <a id="offline" href="dist/OnePicLive.html?v=021" download="OnePicLive.html"><svg class="ico"><use href="#download"/></svg><span data-en="Get offline app">下载离线版</span></a>
     <button id="guide"><svg class="ico"><use href="#help"/></svg><span data-en="Guide">使用说明</span></button>
     <button id="lang" aria-label="English / 中文">EN</button>
   </nav>
@@ -178,6 +178,8 @@
         <section>
           <div class="section-title"><h2 data-en="Cutout size">拆层范围</h2><button id="faceZoom" class="link" data-en="Face close-up">放大脸部</button></div>
           <div id="shape"></div>
+          <button class="line wide" id="faceCuts" data-en="Edit bangs, brows &amp; eyes">修眉眼与刘海分层</button>
+          <div class="check"><label for="brows" data-en="Separate eyebrows">独立拆分眉毛</label><input id="brows" type="checkbox" role="switch"></div>
           <div class="check"><label for="guard" data-en="Protect overlapping hair">保护遮眼发丝</label><input id="guard" type="checkbox" role="switch"></div>
           <div class="tests">
             <button data-probe="closed" data-en="Test blink">检查闭眼</button>
@@ -206,12 +208,39 @@
     </footer>
   </aside>
 </main>
+<dialog id="faceLab" aria-labelledby="faceTitle">
+  <div class="section-title"><h2 id="faceTitle" data-en="Bangs, eyebrows &amp; eyes">眉眼与刘海分层</h2><button id="faceCancel" data-en="Cancel">取消</button></div>
+  <p class="hint" data-en="Brush over the original pixels to assign them to a layer. Check the result with a blink and a raised brow.">选中部件，在图上涂改归属。用闭眼和挑眉检查发梢、眉尾有没有被带走。</p>
+  <div class="faceOptions">
+    <div class="tabs">
+      <button data-owner="0" data-en="Bangs">前发</button>
+      <button data-owner="1" data-en="Brow">眉毛</button>
+      <button data-owner="2" data-en="Eye">眼睛</button>
+      <button data-owner="3" data-en="Base">底图</button>
+    </div>
+    <div class="slider"><label for="faceSize" data-en="Brush">笔刷</label><input id="faceSize" type="range" min="2" max="78" value="14"><output for="faceSize" id="faceSizeV"></output></div>
+  </div>
+  <canvas id="faceView" width="1024" height="512"></canvas>
+  <div class="faceOptions">
+    <div class="tabs">
+      <button data-view="map" data-en="Regions">分区</button>
+      <button data-view="blink" data-en="Blink">闭眼</button>
+      <button data-view="lift" data-en="Brows">挑眉</button>
+      <button data-view="wind" data-en="Bangs">拂发</button>
+    </div>
+    <div class="tabs faceActions">
+      <button id="faceUndo" data-en="Undo">撤销</button>
+      <button id="faceAuto" data-en="Re-estimate">自动重分</button>
+      <button class="primary" id="faceApply" data-en="Apply">应用分层</button>
+    </div>
+  </div>
+</dialog>
 <dialog id="helpBox" aria-labelledby="helpTitle">
   <div class="section-title"><h2 id="helpTitle" data-en="Your first portrait">第一次使用</h2><button id="closeHelp" title="关闭" data-tip="Close"><svg class="ico"><use href="#cross"/></svg></button></div>
   <h3 data-en="1. Pick a suitable image">1. 选图</h3>
   <p data-en="Use a single front-facing illustration you have the rights to use. Both eyes open, lips closed, ideally a transparent background. Your file stays in this tab.">用有权使用的单人正面立绘。双眼睁开、嘴唇闭合，最好是透明底。你的图片只在当前页面中处理。</p>
   <h3 data-en="2. Check three points">2. 校准三个点</h3>
-  <p data-en="Position the two eye centers and mouth center, then adjust the outlines. Test closed eyes and an open mouth. If a fringe or glasses interfere, reduce the cutout or disable that movement.">确认画面左眼、右眼、嘴的中心，再调整覆盖范围。检查闭眼和张嘴，碎发或眼镜穿帮时缩小范围，也可以关闭对应功能。</p>
+  <p data-en="Position the two eye centers and mouth center, then adjust the outlines. Test closed eyes and an open mouth. Use Edit bangs, brows &amp; eyes to correct the cut before exporting.">确认画面左眼、右眼、嘴的中心，再调整覆盖范围。选择「修眉眼与刘海分层」，涂改像素归属并检查闭眼、挑眉和拂发。</p>
   <h3 data-en="3. Test and download">3. 试动与下载</h3>
   <p data-en="Unzip the package and open Portrait.model3.json in a compatible Cubism 5 runtime. Keep the whole folder together. The preview uses our own mesh player.">解压模型包，用兼容 Cubism 5 的运行环境打开 Portrait.model3.json，保留整个文件夹。页面预览使用自研网格播放器。</p>
   <p data-en="Save a .onepic file to resume with Open. It includes the normalized image. The layered PSD is artwork, not a Cubism Editor model.">用「保存工程」下载含标准化原图的 .onepic 文件，下次从「打开图片」载入。分层 PSD 是画稿，不是 Cubism Editor 模型文件。</p>
@@ -219,7 +248,7 @@
   <p data-en="Choose Letter hand-off. Place the included sleeve and hand on a portrait without a visible arm on that side. Flip or reposition the kit, then try the Letter clip and export the interactive page.">选「递信演出」，在手臂不入镜的那一侧对齐手掌与衣袖。可以换边、调位置、改配色、替换部件。试播「递信」，再导出互动页。</p>
   <p data-en="Full figure: align the joints, correct the colored regions, and use Pose to drag limbs. Set keys to export an Action motion.">全身图：进入「自由骨架」，对准骨点、涂改分区，再拖动手腕或脚踝。记录关键帧后可导出 Action 动作。</p>
   <p class="notice" data-en="No AI required. This is a preset hand rig, not automatic rigging of fingers in the original picture. Hidden areas and large costume changes need additional artwork.">不需要 AI。递信使用预绑部件，不会把原图手指自动拆开绑定。被挡住的部分或大幅换装需要另备画稿。</p>
-  <a id="offlineHelp" href="dist/OnePicLive.html?v=020" download="OnePicLive.html" data-en="Download offline HTML">下载离线单文件</a>
+  <a id="offlineHelp" href="dist/OnePicLive.html?v=021" download="OnePicLive.html" data-en="Download offline HTML">下载离线单文件</a>
   <a href="https://github.com/lennyy1116-a11y/OnePicLive" target="_blank" rel="noopener noreferrer" data-en="Source and usage notes on GitHub">在 GitHub 查看源码与使用说明</a>
 </dialog>
 <dialog id="bones" aria-labelledby="rigHeading">
@@ -288,26 +317,28 @@
   </div>
 </dialog>
 <noscript>OnePicLive 需要开启 JavaScript。Enable JavaScript to run the local editor.</noscript>
-<script src="src/rig.js?v=020"></script>
-<script src="src/hands.js?v=020"></script>
-<script src="src/cues.js?v=020"></script>
-<script src="src/skeleton.js?v=020"></script>
-<script src="src/bodyrig.js?v=020"></script>
-<script src="src/bodymotion.js?v=020"></script>
-<script src="src/freebasis.js?v=020"></script>
-<script src="src/reference.js?v=020"></script>
-<script src="src/basis.js?v=020"></script>
-<script src="src/handbasis.js?v=020"></script>
-<script src="src/moc.js?v=020"></script>
-<script src="src/portrait.js?v=020"></script>
-<script src="src/motion.js?v=020"></script>
-<script src="src/render.js?v=020"></script>
-<script src="src/export.js?v=020"></script>
-<script src="src/demo.js?v=020"></script>
-<script src="src/sheets.js?v=020"></script>
-<script src="src/theater.js?v=020"></script>
-<script src="src/skin.js?v=020"></script>
-<script src="src/studio.js?v=020"></script>
-<script src="src/app.js?v=020"></script>
+<script src="src/rig.js?v=021"></script>
+<script src="src/hands.js?v=021"></script>
+<script src="src/cues.js?v=021"></script>
+<script src="src/skeleton.js?v=021"></script>
+<script src="src/bodyrig.js?v=021"></script>
+<script src="src/bodymotion.js?v=021"></script>
+<script src="src/freebasis.js?v=021"></script>
+<script src="src/reference.js?v=021"></script>
+<script src="src/basis.js?v=021"></script>
+<script src="src/handbasis.js?v=021"></script>
+<script src="src/moc.js?v=021"></script>
+<script src="src/portrait.js?v=021"></script>
+<script src="src/features.js?v=021"></script>
+<script src="src/motion.js?v=021"></script>
+<script src="src/render.js?v=021"></script>
+<script src="src/export.js?v=021"></script>
+<script src="src/demo.js?v=021"></script>
+<script src="src/sheets.js?v=021"></script>
+<script src="src/theater.js?v=021"></script>
+<script src="src/skin.js?v=021"></script>
+<script src="src/studio.js?v=021"></script>
+<script src="src/featureedit.js?v=021"></script>
+<script src="src/app.js?v=021"></script>
 </body>
 </html>

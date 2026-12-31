@@ -183,6 +183,29 @@ dialog a{font-size:13px;color:var(--accent);text-underline-offset:3px}
   main .controls{overflow:visible}
   footer{position:static}
 }
+#faceLab{width:min(960px,96vw);max-height:96dvh;padding:20px 24px}
+#faceView{display:block;width:100%;height:auto;background:#e6ecef;border-radius:10px;touch-action:none}
+.faceOptions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:12px 0}
+.faceOptions:last-child{margin-bottom:0}
+.faceOptions .slider{width:min(215px,100%)}
+.faceOptions .slider label{flex-basis:44px}
+.faceOptions .slider output{flex-basis:26px}
+.faceOptions .tabs{box-shadow:none;padding:3px}
+.faceOptions [data-owner]::before{content:"";width:9px;height:9px;border-radius:50%;background:#ed5353}
+.faceOptions [data-owner="1"]::before{background:#32a651}
+.faceOptions [data-owner="2"]::before{background:#3d6bea}
+.faceOptions [data-owner="3"]::before{background:#3a434d}
+.faceOptions .faceActions{border:0;padding:0}
+#faceApply{color:white;background:var(--accent)}
+#faceApply:hover{background:var(--hover)}
+#faceCuts{margin-top:7px}
+@media(max-width:620px){
+  #faceLab{padding:14px}
+  #faceLab h2{font-size:16px}
+  .faceOptions .tabs,.faceOptions .slider{width:100%}
+  .faceOptions .tabs button{flex:1;padding:0 4px;font-size:12px;gap:4px}
+  .faceOptions .slider{height:27px}
+}
 #bonesOpen{margin-top:13px;color:var(--accent)}
 #bones{padding:0;margin:0;border-radius:0;max-width:none;max-height:none;width:100vw;height:100dvh;overflow:hidden}
 #rigRoot{height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(346px,28vw,425px)}

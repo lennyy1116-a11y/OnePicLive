@@ -74,7 +74,7 @@
   function build(){
     if(bound)return;
     region??=B.classify(source,cfg);
-    bound=B.bind(source,s,cfg,sheet,region);
+    bound=B.bind(source,s,cfg,sheet,region,file.face);
     player=new O.Player(bound.rig);
     renderer??=O.renderer(canvas);
     renderer.load(bound.art);

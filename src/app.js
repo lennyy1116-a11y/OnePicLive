@@ -90,12 +90,16 @@
   slider('shape','leftScale','画面右眼','Right size',.7,1.25);
   slider('shape','mouthWidth','嘴部宽度','Lip width',.45,1.7);
   slider('shape','mouthHeight','嘴部高度','Lip height',.4,1.7);
+  slider('shape','jawBias','脸颊校正','Cheek bias',-.12,.12,.005);
   slider('shape','headSize','头部范围','Head area',.82,1.32);
   slider('params','AngleX','左右转头','Turn',-30,30,1,'°');
   slider('params','AngleY','抬头低头','Nod',-30,30,1,'°');
   slider('params','AngleZ','侧倾','Tilt',-30,30,1,'°');
   slider('params','EyeROpen','画面左眼','Left lid',0,1);
   slider('params','EyeLOpen','画面右眼','Right lid',0,1);
+  slider('params','BrowRY','画面左眉','Left brow',-1,1);
+  slider('params','BrowLY','画面右眉','Right brow',-1,1);
+  slider('params','BrowSoft','柔化眉形','Brow shape',0,1);
   slider('params','MouthOpenY','张嘴','Talk',0,1);
   slider('params','MouthForm','嘴角','Smile',-1,1);
   slider('handPosition','handScale','手部大小','Size',.40,1.65);
@@ -108,7 +112,7 @@
   slider('armParams','Release','松指','Release',0,1);
   slider('armParams','Take','移交信封','Transfer',0,1);
   slider('armParams','Lower','收手','Lower',0,1);
-  const switches=['eyes','lips','removeBg','guard','upper'];
+  const switches=['eyes','lips','removeBg','guard','brows','upper'];
   for(const key of switches)$(key).onchange=()=>{
     settings[key]=$(key).checked;
     if(mode!=='edit')probe='';
@@ -146,7 +150,7 @@
     $('apply').disabled=locked||!!err||mark>=0;
     $('cancel').disabled=locked||!draft;
     $('import').disabled=$('sample').disabled=busy||loading;
-    $('bonesOpen').disabled=locked||erase||mark>=0||!!err;
+    $('faceCuts').disabled=$('bonesOpen').disabled=locked||erase||mark>=0||!!err;
     for(const id of ['export','psd','save','scene'])$(id).disabled=locked||!!err||!!updateArt;
     for(const name of switches)$(name).checked=settings[name];
     for(const row of sliders.values())updateSlider(row);
@@ -177,6 +181,7 @@
       $('name').title=$('name').textContent;
       $('dimensions').textContent=file.dim;
       $('alignStatus').textContent=file.manual?lang('已应用标点，可随时重新调整。','Anchors applied. Adjust any time.'):
+        file.cover?lang('示例已预分区。点校准可检查眉眼与刘海。','Demo pre-marked. Select Adjust to inspect the layers.'):
         file.demo?lang('示例已对齐。点击下方按钮检查眼口。','Demo aligned. Try the tests below.'):
         lang('自动估算，请检查眼睛和嘴的位置。','Estimated positions. Check both eyes and lips.');
     }
@@ -194,7 +199,7 @@
       settings.removeBg=false;
       say('没有检测到一致的纯色背景，已保留原图。','No consistent solid background. Kept the original.');
     }
-    art=O.paint(source,settings);
+    art=O.paint(source,settings,2048,file.face);
     if(settings.letter){
       art.hand=O.handAtlas(file.sheet||handImage,settings);
       if(file.strokes?.length)O.erase(art.base.getContext('2d'),file.strokes);
@@ -245,8 +250,8 @@
     if(Math.min(img.width,img.height)<64||Math.max(img.width,img.height)>8192||img.width*img.height>32000000)throw Error('dim');
     return img;
   }
-  const coverHand={handScale:.93,armX:-.015,armY:-.035};
-  let webCover,webPlate;
+  const coverHand={handScale:1,armX:-.010,armY:0};
+  let webCover,webPlate,webGuide;
   async function demo(){
     if(busy||loading)return;
     loading=true;refresh();
@@ -255,11 +260,14 @@
       await handImage.decode();
       if(/^https?:$/.test(location.protocol)&&document.querySelector('script[src^="src/app.js"]')){
         try{
-          if(!webCover||!webPlate)[webCover,webPlate]=await Promise.all([
-            decode('showcase/asuka.webp'),decode('showcase/asuka-plate.webp')]);
-          const aligned={...O.defaults(),right:[470,274],left:[583,264],mouth:[533,347],
-            eyeWidth:.95,eyeHeight:.91,mouthWidth:.95,...coverHand};
-          syncFile({...O.normalized(webCover),clean:O.normalized(webPlate).source,demo:true,cover:true,dim:'1024 × 1146'},aligned,false);
+          if(!webCover||!webPlate||!webGuide)[webCover,webPlate,webGuide]=await Promise.all([
+            decode('showcase/asuka.webp?v=021'),decode('showcase/asuka-plate.webp?v=021'),decode('showcase/asuka-regions.png?v=021')]);
+          const at=(x,y)=>[512+(x-512)*928/1146,48+y*928/1146];
+          const aligned={...O.defaults(),right:at(475,278),left:at(605,278),mouth:at(540,370),
+            eyeWidth:1.03,eyeHeight:1,mouthWidth:.95,...coverHand};
+          const guide=O.canvas(1024,512);guide.getContext('2d').drawImage(webGuide,0,0);
+          syncFile({...O.normalized(webCover),clean:O.normalized(webPlate).source,face:{guide,frame:[...aligned.right,...aligned.left]},
+            demo:true,cover:true,dim:'1024 × 1146'},aligned,false);
           return;
         }catch{ /* Fall back to the bundled drawing on a partial mirror. */ }
       }
@@ -272,10 +280,11 @@
   async function loadProject(input){
     try {
       const data=JSON.parse(await input.text());
-      if(!['OnePicLive/1','OnePicLive/2'].includes(data.format)||typeof data.png!=='string'||!data.png.startsWith('data:image/png;base64,iVBORw0KGgo'))throw Error();
+      if(!['OnePicLive/1','OnePicLive/2','OnePicLive/3'].includes(data.format)||typeof data.png!=='string'||!data.png.startsWith('data:image/png;base64,iVBORw0KGgo'))throw Error();
       const s=O.defaults();
       for(const key of Object.keys(s)){
         if(data.format==='OnePicLive/1' && key in O.handSettings())continue;
+        if(data.format!=='OnePicLive/3'&&['jawBias','brows'].includes(key))continue;
         const v=data.settings[key];
         if(Array.isArray(s[key])){
           if(!Array.isArray(v)||v.length!==2||!v.every(Number.isFinite))throw Error();
@@ -295,6 +304,19 @@
       const source=O.canvas(2048);source.getContext('2d').drawImage(img,0,0);
       const extra=O.projectExtras(data);
       if(data.body)extra.body=O.body.checkProject(data.body);
+      if(data.face){
+        const frame=data.face.frame;
+        if(!Array.isArray(frame)||frame.length!==4||!frame.every(v=>Number.isFinite(v)&&v>=0&&v<=1024)||
+          Math.hypot(frame[0]-frame[2],frame[1]-frame[3])<32)throw Error();
+        extra.face={frame};
+        if(data.face.guide){
+          const url=data.face.guide;
+          if(typeof url!=='string'||!url.startsWith('data:image/png;base64,iVBORw0KGgo'))throw Error();
+          const img=await decode(url);
+          if(img.width!==1024||img.height!==512)throw Error();
+          extra.face.guide=O.canvas(1024,512);extra.face.guide.getContext('2d').drawImage(img,0,0);
+        }
+      }
       if(data.clean){
         if(typeof data.clean!=='string'||!data.clean.startsWith('data:image/png;base64,iVBORw0KGgo'))throw Error();
         const img=await decode(data.clean);
@@ -402,7 +424,7 @@
   }
   function tick(now){
     requestAnimationFrame(tick);
-    if(!file||!width||document.hidden||$('bones').open)return;
+    if(!file||!width||document.hidden||$('faceLab').open||$('bones').open)return;
     const moving=!still&&!probe&&mode==='live'&&clip!=='Manual';
     if(!dirty&&(!moving||now-previous<(renderer instanceof O.Software?48:31)))return;
     if(moving)time+=Math.min(.075,(now-previous)/1000);
@@ -522,6 +544,16 @@
     }catch(e){fail(e)}
   };
   $('bones').addEventListener('close',()=>{previous=performance.now();dirty=true});
+  $('faceCuts').onclick=()=>{
+    if(!file||busy||loading||O.reason(settings))return;
+    if(updateArt)repaint();
+    const input=settings.letter&&file.clean?file.clean:settings.removeBg?O.matte(file,settings.tolerance):file.source;
+    O.editFace(input,settings,file.face,face=>{
+      file={...file,face};
+      settings.guard=settings.brows=true;
+      probe='closed';repaint();focusFace();
+    });
+  };
   $('calibrate').onclick=()=>setMode('edit');
   $('apply').onclick=()=>setMode('live');
   $('cancel').onclick=()=>{
@@ -546,7 +578,7 @@
   $('closeHelp').onclick=()=>$('helpBox').close();
   $('lang').onclick=()=>{en=!en;updateText()};
   document.addEventListener('keydown',e=>{
-    if($('bones').open||$('helpBox').open||busy||loading)return;
+    if($('faceLab').open||$('bones').open||$('helpBox').open||busy||loading)return;
     if(e.target.matches('textarea,select'))return;
     if(e.key==='Escape'){
       if(mode==='erase'){endErase(false);return}
@@ -554,10 +586,10 @@
     }
     if(e.code==='Space'&&mode==='live'&&!e.target.matches('input,button,a')){e.preventDefault();pause()}
   });
-  document.addEventListener('paste',e=>{if(!$('bones').open&&e.clipboardData.files.length)openFile(e.clipboardData.files[0])});
-  document.addEventListener('dragover',e=>{e.preventDefault();if(!$('bones').open)$('dropHint').hidden=false});
+  document.addEventListener('paste',e=>{if(!$('faceLab').open&&!$('bones').open&&e.clipboardData.files.length)openFile(e.clipboardData.files[0])});
+  document.addEventListener('dragover',e=>{e.preventDefault();if(!$('faceLab').open&&!$('bones').open)$('dropHint').hidden=false});
   document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('dropHint').hidden=true});
-  document.addEventListener('drop',e=>{e.preventDefault();$('dropHint').hidden=true;if(!$('bones').open)openFile(e.dataTransfer.files[0])});
+  document.addEventListener('drop',e=>{e.preventDefault();$('dropHint').hidden=true;if(!$('faceLab').open&&!$('bones').open)openFile(e.dataTransfer.files[0])});
 
   function updatePart() {
     const [,,w,h]=O.partBox($('part').value);
@@ -634,7 +666,8 @@
         kind==='scene'?await O.interactive(settings,art,file.letterBody||'',en?
           (/^(ja|ko)/i.test(preferred)?preferred.slice(0,2).toLowerCase():'en'):
           (/^zh-(TW|HK|Hant)/i.test(preferred)?'zh-TW':'zh-CN')):
-        new Blob([JSON.stringify({format:'OnePicLive/2',settings,
+        new Blob([JSON.stringify({format:'OnePicLive/3',settings,
+          face:file.face&&{frame:file.face.frame,guide:file.face.guide?.toDataURL()},
           png:file.source.toDataURL('image/png'),rect:file.rect,strokes:file.strokes,
           body:file.body,clean:file.clean?.toDataURL('image/png'),
           sheet:file.sheet?.toDataURL('image/png'),letterBody:file.letterBody})],{type:'application/json'});

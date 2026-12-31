@@ -86,7 +86,7 @@
       if(layer.uv[0]===2) {
         ({x,y,c}=OnePic.sheetLayer(handMeshes.get(name),sheet,ratio));
       }else if(name!=='Portrait') {
-        const a=areas[name.startsWith('Eye')||name.startsWith('Lash')?name.at(-1):'M'];
+        const a=areas[name]||areas[name.startsWith('Eye')||name.startsWith('Lash')?name.at(-1):'M'];
         const pts=[a.at(0,0),a.at(1,0),a.at(0,1),a.at(1,1)];
         const xs=pts.map(p=>p[0]*ratio),ys=pts.map(p=>p[1]*ratio);
         x=Math.floor(Math.min(...xs));y=Math.floor(Math.min(...ys));

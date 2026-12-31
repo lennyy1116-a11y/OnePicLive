@@ -191,8 +191,8 @@
     }
     return c;
   }
-  function bind(source,s,cfg,sheet,region=classify(source,cfg)){
-    const {atlas,base}=O.paint(source,s);
+  function bind(source,s,cfg,sheet,region=classify(source,cfg),masks){
+    const {atlas,base}=O.paint(source,s,2048,masks);
     const {page,boxes}=split(base,cfg,region);
     return {boxes,pad:region.pad,rig:B.compile(s,cfg,boxes,region.pad),art:{base:page,atlas,hand:handSheet(sheet,cfg,s)}};
   }

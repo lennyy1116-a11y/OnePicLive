@@ -57,7 +57,7 @@ test('reject invalid joint projects and ensure generated presets stay within bou
 test('letter model uses a single wrist and the envelope releases before withdrawal',async()=>{
   const rig=O.compile({...O.defaults(),letter:true});
   const p=new O.Player(rig);
-  assert.equal(p.pose({}).length,18);
+  assert.equal(p.pose({}).length,21);
   const files=O.runtime(rig.spec),refs=files['Portrait.model3.json'].FileReferences;
   assert.equal(Object.keys(refs.Motions).length,8);
   assert.equal(refs.Textures.length,3);

@@ -11,7 +11,7 @@
   const defaults=()=>({
     right:[380,418],left:[644,418],mouth:[512,578],
     eyeWidth:1,eyeHeight:1,rightScale:1,leftScale:1,mouthWidth:1,mouthHeight:1,
-    headSize:1,strength:1,hair:1,guard:true,eyes:true,lips:true,removeBg:false,tolerance:42,
+    headSize:1,strength:1,hair:1,jawBias:0,brows:true,guard:true,eyes:true,lips:true,removeBg:false,tolerance:42,
     ...OnePic.handSettings?.()
   });
   function normalized(img,side=2048) {
@@ -194,8 +194,6 @@
 
   // Keep whole pixels in the center of the feature. Inpaint slightly less
   // than we extract: soft overlap leaves no uncovered ring at rest.
-  // A color prior from both cheeks keeps a fringe or hat that touches the
-  // outer eye from turning the filled eyelid into a sample of hair color.
   function cheekColor(source,f){
     const c=canvas(64,16),g=quality(c);
     g.translate(32,0);g.scale(48/f.d,64/f.d);g.rotate(-Math.atan2(f.sn,f.c));
@@ -206,11 +204,11 @@
     colors.sort((a,b)=>luma(a)-luma(b));
     return colors[Math.floor(colors.length*.6)];
   }
-  function split(image,eye,reference,guard) {
+  function splitMouth(image,reference) {
     const g=image.getContext('2d'), patch=g.getImageData(0,0,512,256),p=patch.data;
     const plate=canvas(512,256),bg=plate.getContext('2d');
     const fill=bg.createImageData(512,256),q=fill.data;
-    const radius=(x,y)=>Math.pow(Math.abs((x-256)/170)**(eye?2.65:2.15)+Math.abs((y-128)/78)**(eye?2.65:2.15),1/(eye?2.65:2.15));
+    const radius=(x,y)=>Math.pow(Math.abs((x-256)/170)**2.15+Math.abs((y-128)/78)**2.15,1/2.15);
     const skin=[],stroke=[];
     for(let y=4;y<256;y+=3)for(let x=4;x<512;x+=3){
       const i=(y*512+x)*4, r=radius(x,y);
@@ -223,32 +221,7 @@
     const local=skin[Math.floor(skin.length*.57)]||reference||[255,222,203];
     const distance=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]);
     const mid=reference&&distance(reference,local)>65?reference:local;
-    const ink=stroke[Math.floor(stroke.length*(eye?.09:.025))]||[83,42,53];
-    const hold=new Uint8Array(512*256);
-    if(eye && guard) {
-      // Trace overlapping bangs from the outside in, without crossing a
-      // strong ink boundary into an iris or through the center of the eye.
-      const queue=new Int32Array(hold.length);
-      let tail=0;
-      function add(t,prior) {
-        if(hold[t])return;
-        const x=t%512,y=t>>9,i=4*t,j=4*prior;
-        if(p[i+3]<160||radius(x,y)<.73)return;
-        const far=Math.abs(p[i]-mid[0])+Math.abs(p[i+1]-mid[1])+Math.abs(p[i+2]-mid[2]);
-        if(y>62 && p[i]+p[i+1]+p[i+2]<265 && p[i]>p[i+2]-14)return;
-        if(far<105||Math.max(Math.abs(p[i]-p[j]),Math.abs(p[i+1]-p[j+1]),Math.abs(p[i+2]-p[j+2]))>23)return;
-        hold[t]=1;queue[tail++]=t;
-      }
-      for(let x=0;x<512;x++)add(x,x);
-      for(let y=0;y<256;y++){add(512*y,512*y);add(512*y+511,512*y+511)}
-      for(let k=0;k<tail;k++){
-        const i=queue[k];
-        if(i%512)add(i-1,i);
-        if(i%512<511)add(i+1,i);
-        if(i>=512)add(i-512,i);
-        if(i<512*255)add(i+512,i);
-      }
-    }
+    const ink=stroke[Math.floor(stroke.length*.025)]||[83,42,53];
     const tones=[[0,0],[512,0],[0,256],[512,256]].map(([x,y])=>{
       let sum=2,a=mid.map(v=>v*sum);
       for(const v of skin){
@@ -261,12 +234,10 @@
     });
     for(let y=0;y<256;y++)for(let x=0;x<512;x++){
       const i=(y*512+x)*4, r=radius(x,y);
-      const k=i/4;
-      const protect=eye && r<1.26 ? (4*hold[k]+hold[k-1]+hold[k+1]+hold[k-512]+hold[k+512])/8 : 0;
-      p[i+3]*=(1-smooth((r-1.055)/.205))*(1-protect);
+      p[i+3]*=(1-smooth((r-1.055)/.205));
       if(r>1.09)continue;
       for(let j=0;j<3;j++)q[i+j]=mix(mix(tones[0][j],tones[1][j],x/512),mix(tones[2][j],tones[3][j],x/512),y/256);
-      q[i+3]=255*(1-smooth((r-.91)/.17))*(1-protect);
+      q[i+3]=255*(1-smooth((r-.91)/.17));
     }
     g.putImageData(patch,0,0);bg.putImageData(fill,0,0);
     return {plate,ink};
@@ -294,29 +265,28 @@
     g.lineWidth=6;g.stroke(lip);
     return c;
   }
-  function paint(source,s,side=2048) {
+  function paint(source,s,side=2048,face) {
     const f=faceInfo(s),base=canvas(side),bg=quality(base);
     bg.drawImage(source,0,0,side,side);bg.globalCompositeOperation='source-atop';
     const atlas=canvas(1024),ag=quality(atlas);
-    const tiles={Portrait:base},cheek=cheekColor(source,f);
-    for(const key of ['R','L','M']){
-      const eye=key!=='M', area=f.areas[key];
-      const show=eye?s.eyes:s.lips;
-      const patch=show?extract(source,area):canvas(512,256);
+    const cheek=cheekColor(source,f);
+    const {tiles,plate,lash}=OnePic.features.split(source,f,s,cheek,face);
+    tiles.Portrait=base;place(bg,plate,f.areas.Bangs,side/size);
+    for(const key of ['R','L']){
       const alt=canvas(512,256);
-      if(show){
-        const {plate,ink}=split(patch,eye,cheek,s.guard);
-        place(bg,plate,area,side/size);
-        if(eye)drawLash(alt,key,ink);else drawVoice(alt,ink);
-      }
-      if(eye){
-        tiles['Eye'+key]=patch;tiles['Lash'+key]=alt;
-        const x=key==='L'?512:0;
-        ag.drawImage(patch,x,0);ag.drawImage(alt,x,256);
-      }else{
-        tiles.Lips=patch;tiles.Voice=alt;
-        ag.drawImage(patch,0,512);ag.drawImage(alt,512,512);
-      }
+      if(s.eyes)drawLash(alt,key,lash[key==='R'?0:1]);
+      tiles['Lash'+key]=alt;
+    }
+    tiles.Lips=s.lips?extract(source,f.areas.M):canvas(512,256);
+    tiles.Voice=canvas(512,256);
+    if(s.lips){
+      const mouth=splitMouth(tiles.Lips,cheek);
+      place(bg,mouth.plate,f.areas.M,side/size);
+      drawVoice(tiles.Voice,mouth.ink);
+    }
+    for(const layer of OnePic.spec.layers){
+      const [page,x,y,w,h]=layer.uv;
+      if(page===1)ag.drawImage(tiles[layer.id],x*1024,y*1024,w*1024,h*1024);
     }
     bg.globalCompositeOperation='source-over';
     return {base,atlas,tiles};
@@ -352,5 +322,5 @@
     }
     return c;
   }
-  Object.assign(OnePic,{canvas,quality,defaults,normalized,matte,estimate,reason,paint,place,handAtlas});
+  Object.assign(OnePic,{canvas,quality,defaults,normalized,matte,estimate,reason,paint,place,handAtlas,cheekColor});
 })();
