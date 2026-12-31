@@ -17,7 +17,7 @@ const html=read('index.html')
  .replace('<!doctype html>',()=> '<!doctype html>\n<!--\n'+read('LICENSE')+'-->')
  .replace(/^ +<a id="offline(Help)?".*<\/a>\n/gm,'')
  .replace('<link rel="stylesheet" href="style.css">',()=>'<style>\n'+read('style.css')+'</style>')
- .replace(/<script src="(src\/[a-z]+\.js)"><\/script>/g,(_,path)=>'<script>\n'+read(path).replace(/<\/script/gi,'<\\/script')+'</script>');
+ .replace(/<script src="(src\/[a-z]+\.js)(?:\?v=\w+)?"><\/script>/g,(_,path)=>'<script>\n'+read(path).replace(/<\/script/gi,'<\\/script')+'</script>');
 if(/<(?:script|link|a) [^>]*(?:src|href)="(?:src|assets|dist)\//.test(html))throw Error('Unexpected external assets');
 mkdirSync('dist',{recursive:true});
 writeFileSync('dist/OnePicLive.html',html);

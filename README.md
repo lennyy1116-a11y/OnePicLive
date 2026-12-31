@@ -15,13 +15,13 @@
 
 [![OnePicLive 工作台实际截图：明日香 · 来信](docs/asuka-studio.jpg)](https://lennyy1116-a11y.github.io/OnePicLive/)
 
-> 此图的服装、手势和信封在导入前就已画好，画稿另做了去底处理。工作台负责标点、眨眼、张嘴和形变。下载的示例模型是原创角色 [Mira](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest/download/OnePicLive-Mira.zip)。
+> 此图的服装、手势和信封在导入前就已画好，画稿另做了去底处理。工作台负责标点、眨眼、张嘴和形变。在线示例使用明日香，离线版和单独下载的示例模型使用原创角色 [Mira](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest/download/OnePicLive-Mira.zip)。
 
 **[进入完整互动演出](https://lennyy1116-a11y.github.io/OnePicLive/showcase/letter.html?lang=zh-CN)**：等她伸出手，点信封、拆信；也可以先不接，看她把信收回。轻触向日葵发饰试试。静音，支持五种语言。单独的 [MP4](https://lennyy1116-a11y.github.io/OnePicLive/showcase/letter.mp4) 是 7.6 秒的完整递信动作，分支和信件在互动网页里。
 
-## 先用示例试一次
+## 先试一次
 
-1. 打开网页，点 **招呼** 看 Mira 转头、眨眼、做口型。选 **跟随** 可以让她看向指针。
+1. 打开网页，点 **招呼** 看角色转头、眨眼、做口型。选 **跟随** 可以让她看向指针。
 2. 点 **导出 Live2D 模型包**，解压 ZIP，整个文件夹一起保留。入口是 `Portrait.model3.json`，不是单独的 `.moc3`。
 3. 换自己的图：点 **打开图片**，或拖入、粘贴图片。推荐单人、接近正面、双眼睁开、嘴唇闭合的透明底半身立绘。
 4. 检查预估的三个点。偏了就选 **重新点三处**，依次点**画面左眼 → 画面右眼 → 嘴中心**。框住睫毛和嘴线，避开眉毛。用 **检查闭眼 / 检查张嘴** 看拆层效果，调整范围后点 **应用并预览**。

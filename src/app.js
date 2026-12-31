@@ -145,7 +145,7 @@
         lang('拖动圆心，点缩放百分比看脸部。','Drag a center. Tap the zoom % for a close-up.');
     }
     if(file){
-      $('name').textContent=file.demo?lang('Mira · 示例','Mira · Demo'):file.name;
+      $('name').textContent=file.demo?(file.cover?lang('明日香 · 来信','Asuka · Letter'):lang('Mira · 示例','Mira · Demo')):file.name;
       $('name').title=$('name').textContent;
       $('dimensions').textContent=file.dim;
       $('alignStatus').textContent=file.manual?lang('已应用标点，可随时重新调整。','Anchors applied. Adjust any time.'):
@@ -210,11 +210,21 @@
     if(Math.min(img.width,img.height)<64||Math.max(img.width,img.height)>8192||img.width*img.height>32000000)throw Error('dim');
     return img;
   }
+  let webCover;
   async function demo(){
     if(busy||loading)return;
     loading=true;refresh();
     try{
       if(typeof DecompressionStream==='undefined')throw Error('unsupported');
+      if(/^https?:$/.test(location.protocol)&&document.querySelector('script[src^="src/app.js"]')){
+        try{
+          webCover??=await decode('showcase/asuka.webp');
+          const aligned={...O.defaults(),right:[470,274],left:[583,264],mouth:[533,347],
+            eyeWidth:.95,eyeHeight:.91,mouthWidth:.95};
+          syncFile({...O.normalized(webCover),demo:true,cover:true,dim:'1024 × 1146'},aligned,false);
+          return;
+        }catch{ /* Fall back to the bundled drawing on a partial mirror. */ }
+      }
       const data=Uint8Array.from(atob(O.demo),c=>c.charCodeAt(0));
       const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'));
       const img=await decode('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(await new Response(stream).text()));

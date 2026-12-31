@@ -58,7 +58,7 @@ async function exercise(browser){
   const response=await page.goto(target.href);
   if(online)assert.equal(response.status(),200);
   await ready();
-  assert.match(await page.locator('#name').textContent(),/Mira/);
+  assert.match(await page.locator('#name').textContent(),online?/明日香/:/Mira/);
   if(online)assert.ok(requests.every(([m,o,path])=>m==='GET'&&o===target.origin&&path.startsWith(target.pathname)));
   else assert.deepEqual(requests,[]);
   const available=await page.locator('#offline').count();
@@ -111,7 +111,7 @@ async function exercise(browser){
   assert.equal(data.settings.mouthHeight,1.01);
   assert.ok(Math.abs(data.settings.mouth[0]-465.6)<1);
   await click('#sample');
-  await page.waitForFunction(()=>document.getElementById('name').textContent.includes('Mira'));
+  await page.waitForFunction(()=>/Mira|明日香/.test(document.getElementById('name').textContent));
   await file('again.onepic',project);
   await page.waitForFunction(()=>document.getElementById('name').textContent==='again.onepic');
   await ready();
