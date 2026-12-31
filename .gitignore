@@ -1,0 +1,15 @@
+node_modules/
+__pycache__/
+.venv/
+.env*
+*.onepic
+*.psd
+*.moc3
+*.cmo3
+*.can3
+*.zip
+*.log
+.DS_Store
+Thumbs.db
+dist/*
+!dist/OnePicLive.html

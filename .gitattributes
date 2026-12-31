@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.jpg -text
+*.png -text
+*.gif -text
+*.webp -text
+src/basis.js linguist-generated=true
+src/demo.js linguist-generated=true
+dist/OnePicLive.html linguist-generated=true
