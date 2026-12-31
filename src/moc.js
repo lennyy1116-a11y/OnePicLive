@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 'use strict';
 (() => {
-  const {spec} = OnePic;
   async function moc(rig) {
-    const {schema,slots,length,deflate} = OnePic.basis;
+    const {spec}=rig;
+    const {schema,slots,length,deflate} = spec.freeRest ? OnePic.freeBasis : spec.handRest ? OnePic.handBasis : OnePic.basis;
     if (JSON.stringify(schema)!==JSON.stringify(spec)) throw Error('Rebuild rig layout');
     const packed=Uint8Array.from(atob(deflate), ch=>ch.charCodeAt(0));
     const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate'));

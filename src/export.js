@@ -3,7 +3,7 @@
  */
 'use strict';
 (() => {
-  const {spec,size,faceInfo,canvas,quality,place}=OnePic;
+  const {size,faceInfo,canvas,quality,place}=OnePic;
   const utf8=new TextEncoder();
   const bytes=x=>typeof x==='string'?utf8.encode(x):x;
   const big=(n,size)=>{
@@ -53,11 +53,12 @@
   }
   async function exportModel(rig,art) {
     const files={};
-    for(const [key,value] of Object.entries(OnePic.runtime()))
+    for(const [key,value] of Object.entries(rig.spec.freeRest?OnePic.body.runtime(rig):OnePic.runtime(rig.spec)))
       files['OnePicLive/'+key]=JSON.stringify(value);
     files['OnePicLive/Portrait.moc3']=await OnePic.moc(rig);
     files['OnePicLive/textures/portrait.png']=await png(art.base);
     files['OnePicLive/textures/face.png']=await png(art.atlas);
+    if(rig.spec.handRest||rig.spec.freeRest)files['OnePicLive/textures/hand.png']=await png(art.hand);
     return zip(files);
   }
 
@@ -69,14 +70,22 @@
       return a;
     });
   }
-  function psd(s,art) {
+  function psd(s,art,rig) {
+    const spec=rig?.spec||OnePic.spec;
+    let handMeshes,sheet;
+    if(spec.handRest){
+      sheet=OnePic.premult(art.hand);
+      handMeshes=new Map(new OnePic.Player(rig).pose({}).map(m=>[m.id,m]));
+    }
     const areas=faceInfo(s).areas,side=art.base.width,ratio=side/size;
     const flat=canvas(side),ctx=quality(flat);
     const records=[],pixels=[];
     for(const layer of spec.layers) {
       const name=layer.id,alt=name.startsWith('Lash')||name==='Voice';
       let x=0,y=0,c=art.tiles[name];
-      if(name!=='Portrait') {
+      if(layer.uv[0]===2) {
+        ({x,y,c}=OnePic.sheetLayer(handMeshes.get(name),sheet,ratio));
+      }else if(name!=='Portrait') {
         const a=areas[name.startsWith('Eye')||name.startsWith('Lash')?name.at(-1):'M'];
         const pts=[a.at(0,0),a.at(1,0),a.at(0,1),a.at(1,1)];
         const xs=pts.map(p=>p[0]*ratio),ys=pts.map(p=>p[1]*ratio);
@@ -102,11 +111,23 @@
       long(0),long(0),long(info.size),info,word(0),...planes(flat)],
       {type:'image/vnd.adobe.photoshop'});
   }
+  // Encode JSON as data, never as markup or executable strings. Include
+  // only the finished textures, not the undecorated project or input name.
+  async function interactive(settings,art,body,lang) {
+    if(!settings.letter||!art.hand)throw Error('Letter rig required');
+    const compressed=Uint8Array.from(atob(OnePic.theater),ch=>ch.charCodeAt(0));
+    const text=await new Response(new Blob([compressed]).stream()
+      .pipeThrough(new DecompressionStream('deflate'))).text();
+    const [head,tail]=text.split('@@PACKAGE@@');
+    const images=[art.base,art.atlas,art.hand].map(c=>c.toDataURL('image/png'));
+    const json=JSON.stringify({settings,images,body,lang}).replace(/</g,'\\u003c');
+    return new Blob([head,json,tail],{type:'text/html;charset=utf-8'});
+  }
   function download(blob,filename) {
     const a=document.createElement('a'),url=URL.createObjectURL(blob);
     a.href=url;a.download=filename;
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
-  Object.assign(OnePic,{exportModel,png,zip,psd,download});
+  Object.assign(OnePic,{exportModel,png,zip,psd,download,interactive});
 })();

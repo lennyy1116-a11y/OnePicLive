@@ -61,6 +61,25 @@ aside{border-left:1px solid var(--line);min-height:0;display:flex;flex-direction
 .controls{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;flex:1}
 .controls section{margin:0 23px;padding:18px 0 20px;border-bottom:1px solid var(--line)}
 .controls>div>section:last-child{border-bottom:0}
+#modes{background:var(--field);margin:15px 23px 0;box-shadow:none;border:0}
+#modes button{flex:1;min-height:33px;padding:0 7px}
+#modes button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #28455b18}
+details{border-top:1px solid var(--line);margin-top:8px}
+summary{cursor:pointer;padding:11px 0 6px;color:var(--accent);font-weight:550;font-size:13px}
+summary::marker{font-size:10px}
+textarea,select{font:inherit;font-size:13px;color:var(--ink);border:1px solid #c5d2d6;background:#fff;border-radius:8px;padding:8px;max-width:100%}
+#part,#letterBody{width:100%;margin-top:10px;display:block}
+#letterBody{resize:vertical}
+#handPanel .tests button{flex:1;white-space:normal;line-height:1.3;padding:6px}
+#handPanel .tests{margin-bottom:7px}
+#downloads,#eraseRow{display:flex;gap:8px}
+#downloads #export,#eraseRow .primary{flex:1}
+#scene{background:var(--accent);font-size:13px}
+#scene:hover{background:var(--hover)}
+#downloads:has(#scene:not([hidden])) #export{white-space:normal;font-size:13px;line-height:1.24;padding:7px}
+#downloads:has(#scene:not([hidden])) .ico{display:none}
+#erasePanel .slider{margin:15px 0}
+#armParams{border-bottom:1px solid var(--line);padding:6px 0;margin-bottom:7px}
 .controls .file{padding-top:23px}
 .source{gap:12px}
 #thumb{width:48px;height:48px;border-radius:8px;background:#e8edee;border:1px solid var(--line)}
@@ -125,13 +144,13 @@ dialog a{font-size:13px;color:var(--accent);text-underline-offset:3px}
   .tests{margin-top:9px}
 }
 @media(max-width:820px){
-  body{height:auto;min-height:100dvh;overflow:auto}
+  body{height:100dvh;overflow:hidden}
   header{padding:0 15px;gap:5px;flex-basis:54px;justify-content:space-between}
   .brand{gap:7px}.brand svg{width:29px;height:29px}.brand strong{font-size:19px}
   nav button{padding:0 6px;font-size:12px}
   .privacy,#offline{display:none}
   main{display:flex;flex-direction:column}
-  #stage{height:clamp(320px,52dvh,640px);flex-shrink:0;position:sticky;top:0;z-index:2}
+  #stage{height:clamp(220px,46dvh,640px);flex-shrink:0}
   .toolbar{top:9px;left:10px;right:10px}
   .tabs button{font-size:12px;padding:0 9px;min-height:30px}
   .zoom{padding:4px}
@@ -143,9 +162,10 @@ dialog a{font-size:13px;color:var(--accent);text-underline-offset:3px}
   .scene-tools{bottom:61px;left:10px;flex-direction:column;padding:7px;gap:9px}
   .scene-tools button{width:17px;min-height:17px;height:17px}
   #editGuide{bottom:9px;min-height:37px;font-size:12px}
-  aside{flex:1;overflow:visible;border-left:0;display:block}
-  .controls{overflow:visible}
+  aside{flex:1;overflow:hidden;border-left:0}
+  .controls{overflow-y:auto}
   .controls section{margin:0 18px;padding:13px 0 15px}
+  #modes{margin:11px 18px 0}
   .controls .file{padding-top:14px}
   .file .hint{margin-top:7px}
   #thumb{width:39px;height:39px}
@@ -157,6 +177,47 @@ dialog a{font-size:13px;color:var(--accent);text-underline-offset:3px}
 }
 @media(max-width:370px){#fitBtn{display:none}.tabs button{padding:0 5px}.brand strong{font-size:17px}}
 @media(max-width:820px) and (max-height:540px){
-  #stage{position:relative;height:340px}
+  body{height:auto;min-height:100dvh;overflow:auto}
+  #stage{height:320px}
+  main>aside{display:block;overflow:visible}
+  main .controls{overflow:visible}
   footer{position:static}
+}
+#bonesOpen{margin-top:13px;color:var(--accent)}
+#bones{padding:0;margin:0;border-radius:0;max-width:none;max-height:none;width:100vw;height:100dvh;overflow:hidden}
+#rigRoot{height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(346px,28vw,425px)}
+#rigStage{min-width:0;min-height:0;position:relative;overflow:hidden;background:#e9eef0 radial-gradient(#9eb1b976 .95px,transparent .95px) center/20px 20px}
+#rigStage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#rigFit{font-size:12px}
+#rigMessage{position:absolute;bottom:17px;left:50%;transform:translateX(-50%);width:max-content;max-width:93%;background:#ffffffee;border:1px solid var(--line);padding:8px 12px;border-radius:10px;font-size:12.5px;pointer-events:none}
+#rigMessage:empty{display:none}
+#bones h2{font-size:15px}
+#bones select{margin:13px 0 3px;width:100%}
+#bones .wide:not(#rigZip){margin-top:14px}
+#bones .rigTitle{padding:12px 23px;min-height:56px;border-bottom:1px solid var(--line)}
+#rigExit{color:var(--accent)}
+#rigKey,#bindPose,#bindMask{background:var(--accent);color:white}
+#rigKey:hover,#bindPose:hover,#bindMask:hover{background:var(--hover)}
+#keyRows{display:flex;gap:4px;flex-wrap:wrap;margin-top:10px;max-height:95px;overflow:auto;color:var(--soft);font-size:12px}
+#keyRows button{background:var(--tint);color:var(--accent);font-size:12px;padding:1px 7px;min-height:27px;border-radius:6px}
+#keyRows:empty{display:none}
+#rigTime{margin-top:4px}
+#rigRef{border-bottom:0}
+@media(max-width:820px){
+  #rigRoot{grid-template-columns:100%;grid-template-rows:47% 53%}
+  #rigRoot aside{display:flex;overflow:hidden}
+  #rigRoot .controls{overflow:auto}
+  #bones .rigTitle{min-height:40px;padding:4px 18px}
+  #rigRoot .slider,#rigRoot .check{height:35px}
+  #rigMessage{bottom:6px;padding:5px 8px;font-size:11px}
+  #rigRoot footer{position:static}
+  #rigRoot .tabs button{padding:0 7px}
+}
+@media(max-width:360px){
+  #rigRoot .tabs button{padding:0 4px}
+  #rigFit{display:none}
+}
+@media(max-width:820px) and (orientation:landscape) and (min-width:620px){
+  #rigRoot{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:100%}
+  #rigRoot .zoom{display:none}
 }

@@ -21,10 +21,10 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def schema():
-    return json.loads(subprocess.check_output(
-        ["node", "-e", "require('./src/rig.js');process.stdout.write(JSON.stringify(OnePic.spec))"],
-        cwd=ROOT))
+def schema(letter, free):
+    variant = "OnePic.freeSpec" if free else "OnePic.letterSpec" if letter else "OnePic.spec"
+    script = f"for(const n of ['rig','hands','skeleton','bodyrig'])require('./src/'+n);process.stdout.write(JSON.stringify({variant}))"
+    return json.loads(subprocess.check_output(["node", "-e", script], cwd=ROOT))
 
 
 def start(app):
@@ -153,7 +153,8 @@ def puppet(spec, controls):
     tree = seq(new(M('ParameterNode$Param'), 'Param'+k) for k in spec['ids'])
     render = new(M('RenderGroup'), None, I(500),
                  seq(new(M('RenderDrawable'), x) for x in draw_ids), empty, M('PartComposite')())
-    atlas = M('PuppetAtlas')(seq([M('AtlasPage')(2048, 2048), M('AtlasPage')(1024, 1024)]),
+    pages = 1 + max(m['uv'][0] for m in spec['layers'])
+    atlas = M('PuppetAtlas')(seq(M('AtlasPage')(s, s) for s in [2048] + [1024]*(pages-1)),
                               tiles, True, M('AtlasComposition')(1, 5))
     source = new(M('ArtSource'), uid('source'), 'Portrait.psd', 'Portrait.psd', 'psd',
                  art, None, None)
@@ -228,10 +229,13 @@ def basis(spec):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('app', type=Path, help='Folder containing app/*.jar and runtime/')
+    parser.add_argument('--letter', action='store_true', help='Build the optional letter and hand topology')
+    parser.add_argument('--free', action='store_true', help='Build the joint editor topology')
     args = parser.parse_args()
     start(args.app.resolve())
-    result = basis(schema())
+    result = basis(schema(args.letter, args.free))
+    name = 'freeBasis' if args.free else 'handBasis' if args.letter else 'basis'
     text = '// Generated blank rig layout. Rebuild with tools/make_basis.py.\n'
-    text += 'OnePic.basis=' + json.dumps(result, separators=(',', ':')) + ';\n'
-    (ROOT / 'src/basis.js').write_text(text, encoding='ascii', newline='\n')
+    text += 'OnePic.'+name+'=' + json.dumps(result, separators=(',', ':')) + ';\n'
+    (ROOT / ('src/'+name.lower()+'.js')).write_text(text, encoding='ascii', newline='\n')
     print('Blank layout:', result['length'], 'bytes;', len(text), 'bundled')

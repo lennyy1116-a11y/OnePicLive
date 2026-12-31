@@ -6,5 +6,8 @@
 showcase/letter.html linguist-generated=true
 *.webp -text
 src/basis.js linguist-generated=true
+src/freebasis.js linguist-generated=true
+src/handbasis.js linguist-generated=true
+src/theater.js linguist-generated=true
 src/demo.js linguist-generated=true
 dist/OnePicLive.html linguist-generated=true

@@ -3,8 +3,9 @@
  */
 'use strict';
 (() => {
-  const {spec,grid}=OnePic;
-  const plans=spec.layers.map(m=>{
+  const {grid}=OnePic,spec=OnePic.letterSpec||OnePic.spec;
+  const surfaces=[...spec.layers,...(OnePic.freeSpec?.layers||[]).filter(n=>!spec.layers.some(m=>m.id===n.id))];
+  const plans=surfaces.map(m=>{
     const [page,x,y,w,h]=m.uv, stride=m.nx+1;
     const uv=grid(m.nx,m.ny,(u,v)=>[x+u*w,y+v*h]);
     const tri=[];
@@ -14,6 +15,8 @@
     }
     return {page,uv,tri:new Uint16Array(tri)};
   });
+  const byId=new Map(surfaces.map((m,i)=>[m.id,i]));
+  const textures=art=>[art.base,art.atlas,art.hand].filter(Boolean);
 
   class Hardware {
     constructor(canvas,gl){
@@ -37,7 +40,7 @@
       gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
       gl.clearColor(0,0,0,0);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-      this.tex=[0,1].map(()=>{
+      this.tex=[0,1,2].map(()=>{
         const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -57,7 +60,7 @@
     }
     load(art){
       const gl=this.gl;
-      [art.base,art.atlas].forEach((c,i)=>{
+      textures(art).forEach((c,i)=>{
         gl.bindTexture(gl.TEXTURE_2D,this.tex[i]);
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
         gl.generateMipmap(gl.TEXTURE_2D);
@@ -67,9 +70,9 @@
       const gl=this.gl,{width:w,height:h}=this.canvas;
       gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform4f(this.view,cam.x,cam.y,2*cam.k/w,-2*cam.k/h);
-      parts.forEach((m,i)=>{
+      parts.forEach(m=>{
         if(m.opacity<=0)return;
-        const d=this.items[i];
+        const i=byId.get(m.id),d=this.items[i];
         gl.bindTexture(gl.TEXTURE_2D,this.tex[plans[i].page]);
         gl.bindBuffer(gl.ARRAY_BUFFER,d.p);
         gl.bufferSubData(gl.ARRAY_BUFFER,0,m.world);
@@ -116,19 +119,37 @@
       }
     }
   }
+  function premult(c) {
+    const src=c.getContext('2d').getImageData(0,0,c.width,c.height),p=src.data;
+    for(let i=0;i<p.length;i+=4){
+      const a=p[i+3]/255;p[i]*=a;p[i+1]*=a;p[i+2]*=a;
+    }
+    return src;
+  }
+  function straight(dst) {
+    for(let i=0;i<dst.length;i+=4)if(dst[i+3] && dst[i+3]!==255){
+      const z=255/dst[i+3];dst[i]*=z;dst[i+1]*=z;dst[i+2]*=z;
+    }
+  }
+  // Render a single hand mesh in document space for its editable PSD layer.
+  function sheetLayer(m,tex,ratio) {
+    const xy=new Float32Array(m.world.length);
+    const xs=m.world.filter((_,i)=>i%2===0),ys=m.world.filter((_,i)=>i%2);
+    const x=Math.floor(Math.min(...xs)*ratio)-1,y=Math.floor(Math.min(...ys)*ratio)-1;
+    const w=Math.ceil(Math.max(...xs)*ratio)-x+1,h=Math.ceil(Math.max(...ys)*ratio)-y+1;
+    const c=OnePic.canvas(w,h),ctx=c.getContext('2d'),img=ctx.createImageData(w,h);
+    const cam={k:ratio,x:(x+w/2)/ratio,y:(y+h/2)/ratio};
+    raster(img.data,new Uint8Array(w*h),1,w,h,m,plans[byId.get(m.id)],tex,cam,xy);
+    straight(img.data);ctx.putImageData(img,0,0);
+    return {x,y,c};
+  }
   class Software {
     constructor(canvas){
       this.canvas=canvas;this.ctx=canvas.getContext('2d');
       this.xy=plans.map(p=>new Float32Array(p.uv.length));
     }
     load(art){
-      this.tex=[art.base,art.atlas].map(c=>{
-        const src=c.getContext('2d').getImageData(0,0,c.width,c.height),p=src.data;
-        for(let i=0;i<p.length;i+=4){
-          const a=p[i+3]/255;p[i]*=a;p[i+1]*=a;p[i+2]*=a;
-        }
-        return src;
-      });
+      this.tex=textures(art).map(premult);
     }
     draw(parts,cam) {
       const {width:w,height:h}=this.canvas;
@@ -137,12 +158,11 @@
       }
       const dst=this.image.data;
       dst.fill(0);this.stamp.fill(0);
-      parts.forEach((m,i)=>{
+      parts.forEach(m=>{
+        const i=byId.get(m.id);
         if(m.opacity>0)raster(dst,this.stamp,i+1,w,h,m,plans[i],this.tex[plans[i].page],cam,this.xy[i]);
       });
-      for(let i=0;i<dst.length;i+=4)if(dst[i+3] && dst[i+3]!==255){
-        const z=255/dst[i+3];dst[i]*=z;dst[i+1]*=z;dst[i+2]*=z;
-      }
+      straight(dst);
       this.ctx.putImageData(this.image,0,0);
     }
   }
@@ -150,5 +170,5 @@
     const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true});
     return gl?new Hardware(canvas,gl):new Software(canvas);
   }
-  Object.assign(OnePic,{renderer,Software,plans});
+  Object.assign(OnePic,{renderer,Software,plans,sheetLayer,premult});
 })();

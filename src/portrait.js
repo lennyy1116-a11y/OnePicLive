@@ -11,7 +11,8 @@
   const defaults=()=>({
     right:[380,418],left:[644,418],mouth:[512,578],
     eyeWidth:1,eyeHeight:1,rightScale:1,leftScale:1,mouthWidth:1,mouthHeight:1,
-    headSize:1,strength:1,hair:1,guard:true,eyes:true,lips:true,removeBg:false,tolerance:42
+    headSize:1,strength:1,hair:1,guard:true,eyes:true,lips:true,removeBg:false,tolerance:42,
+    ...OnePic.handSettings?.()
   });
   function normalized(img,side=2048) {
     const c=canvas(side),g=quality(c);
@@ -320,5 +321,36 @@
     bg.globalCompositeOperation='source-over';
     return {base,atlas,tiles};
   }
-  Object.assign(OnePic,{canvas,quality,defaults,normalized,matte,estimate,reason,paint,place});
+  // The hand atlas is interchangeable. Never read it from the original portrait.
+  function handAtlas(img,s) {
+    const c=canvas(1024),g=quality(c);
+    for(const [id,[,,w,h,tx,ty]] of Object.entries(OnePic.pieces)){
+      if(!s.upper && (id==='Cape'||id==='UpperSleeve'))continue;
+      const cloth=['Cape','UpperSleeve','Forearm','Frill'].includes(id);
+      g.save();
+      if(s.mirror){g.translate(tx*2+w,0);g.scale(-1,1)}
+      g.drawImage(img,tx,ty,w,h,tx,ty,w,h);
+      g.restore();
+      if(id==='Letter'||!(cloth?s.sleeveHue:s.skin))continue;
+      const patch=g.getImageData(tx,ty,w,h),a=patch.data;
+      const rad=s.sleeveHue*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad);
+      for(let i=0;i<a.length;i+=4) {
+        if(!a[i+3])continue;
+        const r=a[i],b=a[i+2],l=.299*r+.587*a[i+1]+.114*b;
+        if(cloth){
+          const u=(b-l)*.492,v=(r-l)*.877;
+          const p=cos*u-sin*v,q=sin*u+cos*v;
+          a[i]=l+1.140*q;a[i+1]=l-.395*p-.581*q;a[i+2]=l+2.032*p;
+        }else{
+          for(let j=0;j<3;j++){
+            const v=a[i+j];
+            a[i+j]=s.skin<0?v*(1+s.skin*(1+j*.16)):v+(255-v)*s.skin*smooth(l/128);
+          }
+        }
+      }
+      g.putImageData(patch,tx,ty);
+    }
+    return c;
+  }
+  Object.assign(OnePic,{canvas,quality,defaults,normalized,matte,estimate,reason,paint,place,handAtlas});
 })();

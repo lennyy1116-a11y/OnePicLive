@@ -4,11 +4,14 @@
   const O=OnePic, $=id=>document.getElementById(id), all=q=>[...document.querySelectorAll(q)];
   const stage=$('stage'),editor=$('editor'),ctx=editor.getContext('2d');
   let screen=$('preview'),renderer=O.renderer(screen);
-  let en=!/^zh/i.test(navigator.language);
+  const preferred=new URLSearchParams(location.search).get('lang')||navigator.language;
+  let en=!/^zh/i.test(preferred);
   if(location.protocol==='file:')for(const link of all('#offline,#offlineHelp'))link.remove();
   const lang=(zh,english)=>en?english:zh;
   const pointerOrder=['right','left','mouth'];
-  const settings=O.defaults(),manual={...O.neutral};
+  const rest={...O.neutral,...O.handRest},settings=O.defaults(),manual={...rest};
+  const handImage=new Image();handImage.src='data:image/png;base64,'+O.handData;
+  let strokes=[],brushSource=null,brushPos=null;
   const sliders=new Map();
   let file=null,source=null,art=null,rig=null,player=null;
   let mode='live',clip='Idle',probe='',selected='right',mark=-1,draft=null;
@@ -16,7 +19,8 @@
   let time=0,previous=0,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
   let busy=false,loading=false,dirty=true,updateArt=0,tipTimer=0;
   const follow={x:0,y:0,tx:0,ty:0};
-  const preset={...O.defaults(),right:[410,424],left:[614,424],mouth:[512,558],eyeWidth:1.04,eyeHeight:1.02};
+  const preset={...O.defaults(),right:[410,424],left:[614,424],mouth:[512,558],eyeWidth:1.04,eyeHeight:1.02,
+    upper:false,armX:-.055,armY:-.024,handScale:1.14,sleeveHue:-158};
   const messages={
     eyes:['请先对齐左右眼，按画面从左到右。','Align two eye centers, from screen left to right.'],
     mouth:['请将嘴中心放在双眼下方。','Place the mouth below the eyes.'],
@@ -26,6 +30,7 @@
     type:['请打开 PNG、JPG、WebP 或 .onepic 工程。','Use a PNG, JPG, WebP or .onepic project.'],
     dim:['请使用 64 至 8192 像素、总像素不超过 3200 万的图片。','Use 64–8192 px per side and at most 32 megapixels.'],
     size:['文件超过 32 MB，请先缩小。','File exceeds 32 MB. Please resize it.'],
+    sheetSize:['请按标注尺寸打开透明 PNG，且不超过 8 MB。','Use a transparent PNG in the specified size, up to 8 MB.'],
     'image-area':['画面有效区域太小，请换一张图。','Visible area too small. Try a different image.'],
     invalid:['工程内容无效，请打开原图或完整的 .onepic 文件。','Invalid project. Open the original image or a complete .onepic file.'],
     decode:['图片无法读取，请重新保存为 PNG 或 JPG。','Cannot read image. Save as PNG or JPG and retry.'],
@@ -59,7 +64,7 @@
     out.value=unit==='%'?Math.round(v*100)+'%':unit==='°'?Math.round(v)+'°':String(Math.round(v));
   }
   function slider(root,key,zh,english,lo,hi,step=.01,unit='%'){
-    const store=root==='params'?manual:settings;
+    const store=root==='params'||root==='armParams'?manual:settings;
     const line=document.createElement('div'),label=document.createElement('label');
     const input=document.createElement('input'),out=document.createElement('output');
     line.className='slider';label.htmlFor=input.id='range-'+key;label.textContent=zh;label.dataset.en=english;
@@ -69,9 +74,9 @@
     sliders.set(key,row);
     input.oninput=()=>{
       store[key]=Number(input.value);updateSlider(row);dirty=true;
-      if(root==='params'){probe='';refresh();return}
-      if(root==='motion'){if(!O.reason(settings))compile();return}
-      if(root==='tol'||(probe&&!O.reason(settings)))repaintSoon();
+      if(store===manual){probe='';refresh();return}
+      if(root==='motion'||root==='handPosition'){if(!O.reason(settings))compile();return}
+      if(root==='tol'||root==='handColour'||(probe&&!O.reason(settings)))repaintSoon();
       else {probe='';refresh()}
     };
     updateSlider(row);
@@ -93,7 +98,17 @@
   slider('params','EyeLOpen','画面右眼','Right lid',0,1);
   slider('params','MouthOpenY','张嘴','Talk',0,1);
   slider('params','MouthForm','嘴角','Smile',-1,1);
-  const switches=['eyes','lips','removeBg','guard'];
+  slider('handPosition','handScale','手部大小','Size',.40,1.65);
+  slider('handPosition','armX','水平位置','Horizontal',-.55,.55,.005);
+  slider('handPosition','armY','垂直位置','Vertical',-.65,.55,.005);
+  slider('handColour','skin','肤色明暗','Skin tone',-.6,.6);
+  slider('handColour','sleeveHue','衣袖色相','Hue',-180,180,1,'°');
+  slider('armParams','Reach','递出','Reach',-1,1);
+  slider('armParams','Flick','转腕','Wrist',-1,1);
+  slider('armParams','Release','松指','Release',0,1);
+  slider('armParams','Take','移交信封','Transfer',0,1);
+  slider('armParams','Lower','收手','Lower',0,1);
+  const switches=['eyes','lips','removeBg','guard','upper'];
   for(const key of switches)$(key).onchange=()=>{
     settings[key]=$(key).checked;
     if(mode!=='edit')probe='';
@@ -104,14 +119,26 @@
   };
 
   function refresh(){
-    const edit=mode==='edit', err=O.reason(settings);
+    const edit=mode==='edit',erase=mode==='erase', err=O.reason(settings);
     const locked=busy||loading||!file;
     editor.hidden=mode==='live'||(edit&&!!probe);
     screen.hidden=!editor.hidden;
     $('editPanel').hidden=$('applyRow').hidden=!edit;
-    $('livePanel').hidden=$('saveRow').hidden=edit;
+    $('livePanel').hidden=$('saveRow').hidden=edit||erase;
+    $('erasePanel').hidden=$('eraseRow').hidden=!erase;
+    $('undoErase').disabled=$('restoreArm').disabled=strokes.length===0;
     $('playControls').hidden=mode!=='live';
-    $('editGuide').hidden=!edit;
+    $('editGuide').hidden=!edit&&!erase;
+    if(erase)$('editGuide').textContent=lang('只擦除旧手，新手将在应用后显示。','Erase the old arm. The new one returns on Apply.');
+    $('scene').hidden=$('handPanel').hidden=$('armParams').hidden=!settings.letter;
+    for(const b of all('[data-template]')){
+      pressed(b,(b.dataset.template==='letter')===settings.letter);
+      b.disabled=locked;
+    }
+    pressed($('mirror'),settings.mirror);
+    document.querySelector('[data-clip=Hello]').hidden=settings.letter;
+    document.querySelector('[data-clip=Letter]').hidden=!settings.letter;
+    updatePart();
     $('manual').hidden=clip!=='Manual'||mode!=='live';
     $('tol').hidden=!settings.removeBg;
     $('warning').hidden=!err||mark>=0;
@@ -119,11 +146,12 @@
     $('apply').disabled=locked||!!err||mark>=0;
     $('cancel').disabled=locked||!draft;
     $('import').disabled=$('sample').disabled=busy||loading;
-    for(const id of ['export','psd','save'])$(id).disabled=locked||!!err||!!updateArt;
+    $('bonesOpen').disabled=locked||erase||mark>=0||!!err;
+    for(const id of ['export','psd','save','scene'])$(id).disabled=locked||!!err||!!updateArt;
     for(const name of switches)$(name).checked=settings[name];
     for(const row of sliders.values())updateSlider(row);
     for(const b of all('[data-mode]')){
-      pressed(b,mode===b.dataset.mode);b.disabled=locked||(edit&&b.dataset.mode!=='edit'&&(!!err||mark>=0));
+      pressed(b,mode===b.dataset.mode);b.disabled=locked||erase||(edit&&b.dataset.mode!=='edit'&&(!!err||mark>=0));
     }
     for(const b of all('[data-back]'))pressed(b,b.dataset.back===(stage.dataset.tone||'grid'));
     for(const b of all('[data-clip]'))pressed(b,clip===b.dataset.clip);
@@ -161,12 +189,17 @@
   function repaint(){
     clearTimeout(updateArt);updateArt=0;
     if(!file||O.reason(settings)){refresh();return}
-    source=settings.removeBg?O.matte(file,settings.tolerance):file.source;
+    source=settings.letter&&file.clean?file.clean:settings.removeBg?O.matte(file,settings.tolerance):file.source;
     if(settings.removeBg&&source===file.source){
       settings.removeBg=false;
       say('没有检测到一致的纯色背景，已保留原图。','No consistent solid background. Kept the original.');
     }
-    art=O.paint(source,settings);renderer.load(art);compile();refresh();
+    art=O.paint(source,settings);
+    if(settings.letter){
+      art.hand=O.handAtlas(file.sheet||handImage,settings);
+      if(file.strokes?.length)O.erase(art.base.getContext('2d'),file.strokes);
+    }
+    renderer.load(art);compile();refresh();
   }
   function repaintSoon(){
     clearTimeout(updateArt);updateArt=setTimeout(repaint,95);refresh();
@@ -192,9 +225,11 @@
     clearTimeout(updateArt);updateArt=0;
     const last=mode==='edit'?draft:file&&{file,values:structuredClone(settings)};
     file=newFile;Object.assign(settings,newSettings);
+    brushSource=brushPos=drag=null;strokes=[];
+    $('letterBody').value=file.letterBody||'';
     source=file.source;selected='right';mark=-1;probe='';
-    mode=edit?'edit':'live';clip='Idle';time=0;
-    Object.assign(manual,O.neutral);
+    mode=edit?'edit':'live';clip=settings.letter?'Letter':'Idle';time=0;
+    Object.assign(manual,rest);
     draft=edit?last:null;
     const thumb=$('thumb').getContext('2d');thumb.clearRect(0,0,108,108);
     thumb.drawImage(source,0,0,108,108);
@@ -210,18 +245,21 @@
     if(Math.min(img.width,img.height)<64||Math.max(img.width,img.height)>8192||img.width*img.height>32000000)throw Error('dim');
     return img;
   }
-  let webCover;
+  const coverHand={handScale:.93,armX:-.015,armY:-.035};
+  let webCover,webPlate;
   async function demo(){
     if(busy||loading)return;
     loading=true;refresh();
     try{
       if(typeof DecompressionStream==='undefined')throw Error('unsupported');
+      await handImage.decode();
       if(/^https?:$/.test(location.protocol)&&document.querySelector('script[src^="src/app.js"]')){
         try{
-          webCover??=await decode('showcase/asuka.webp');
+          if(!webCover||!webPlate)[webCover,webPlate]=await Promise.all([
+            decode('showcase/asuka.webp'),decode('showcase/asuka-plate.webp')]);
           const aligned={...O.defaults(),right:[470,274],left:[583,264],mouth:[533,347],
-            eyeWidth:.95,eyeHeight:.91,mouthWidth:.95};
-          syncFile({...O.normalized(webCover),demo:true,cover:true,dim:'1024 × 1146'},aligned,false);
+            eyeWidth:.95,eyeHeight:.91,mouthWidth:.95,...coverHand};
+          syncFile({...O.normalized(webCover),clean:O.normalized(webPlate).source,demo:true,cover:true,dim:'1024 × 1146'},aligned,false);
           return;
         }catch{ /* Fall back to the bundled drawing on a partial mirror. */ }
       }
@@ -234,9 +272,10 @@
   async function loadProject(input){
     try {
       const data=JSON.parse(await input.text());
-      if(data.format!=='OnePicLive/1'||typeof data.png!=='string'||!data.png.startsWith('data:image/png;base64,iVBORw0KGgo'))throw Error();
+      if(!['OnePicLive/1','OnePicLive/2'].includes(data.format)||typeof data.png!=='string'||!data.png.startsWith('data:image/png;base64,iVBORw0KGgo'))throw Error();
       const s=O.defaults();
       for(const key of Object.keys(s)){
+        if(data.format==='OnePicLive/1' && key in O.handSettings())continue;
         const v=data.settings[key];
         if(Array.isArray(s[key])){
           if(!Array.isArray(v)||v.length!==2||!v.every(Number.isFinite))throw Error();
@@ -254,7 +293,21 @@
       const img=await decode(data.png);
       if(img.width!==2048||img.height!==2048)throw Error();
       const source=O.canvas(2048);source.getContext('2d').drawImage(img,0,0);
-      syncFile({source,rect,name:input.name,dim:'2048 × 2048',manual:true},s,false);
+      const extra=O.projectExtras(data);
+      if(data.body)extra.body=O.body.checkProject(data.body);
+      if(data.clean){
+        if(typeof data.clean!=='string'||!data.clean.startsWith('data:image/png;base64,iVBORw0KGgo'))throw Error();
+        const img=await decode(data.clean);
+        if(img.width!==2048||img.height!==2048)throw Error();
+        extra.clean=O.canvas(2048);extra.clean.getContext('2d').drawImage(img,0,0);
+      }
+      if(data.sheet){
+        if(typeof data.sheet!=='string'||!data.sheet.startsWith('data:image/png;base64,iVBORw0KGgo'))throw Error();
+        const bytes=Uint8Array.from(atob(data.sheet.split(',')[1]),c=>c.charCodeAt(0));
+        extra.sheet=await O.readTile(new Blob([bytes]),'all');
+      }
+      await handImage.decode();
+      syncFile({source,rect,name:input.name,dim:'2048 × 2048',manual:true,...extra},s,false);
     }catch{throw Error('invalid')}
   }
   async function openFile(input) {
@@ -306,7 +359,18 @@
   function drawAlignment(){
     const scale=editor.width/width;
     ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,width,height);
-    const [x,y]=at(0,0);ctx.drawImage(mode==='original'?file.source:source,x,y,cam.k*1024,cam.k*1024);
+    const [x,y]=at(0,0);
+    if(mode==='erase'){
+      ctx.drawImage(brushSource,x,y,cam.k*1024,cam.k*1024);
+      if(brushPos){
+        const [px,py]=at(...brushPos);
+        ctx.beginPath();ctx.arc(px,py,+$('brushSize').value*cam.k/2,0,Math.PI*2);
+        ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();
+        ctx.strokeStyle='#006d65';ctx.lineWidth=1.5;ctx.stroke();
+      }
+      return;
+    }
+    ctx.drawImage(mode==='original'?file.source:source,x,y,cam.k*1024,cam.k*1024);
     if(mode==='original')return;
     const f=O.faceInfo(settings);
     pointerOrder.forEach((key,i)=>{
@@ -328,20 +392,23 @@
     if(probe)return {...O.neutral,...(probe==='voice'?{MouthOpenY:1}:probe==='wink'?O.faces.Wink:{EyeLOpen:0,EyeROpen:0})};
     if(clip==='Manual')return manual;
     if(clip==='Track'){
-      const p=O.pose(time%8);
+      const p=O.pose(time%8,'Idle',settings.letter);
       follow.x=O.mix(follow.x,follow.tx,.27);follow.y=O.mix(follow.y,follow.ty,.27);
       p.AngleX=follow.x*24;p.AngleY=follow.y*22;p.AngleZ=-follow.x*5;
       p.EyeBallX=follow.tx;p.EyeBallY=follow.ty;
       p.HairFront=O.clamp((follow.tx-follow.x)*1.8,-1,1);return p;
     }
-    return O.pose(time%(clip==='Idle'?8:4),clip);
+    return O.pose(clip==='Letter'?Math.min(time,O.duration(clip)):time%O.duration(clip),clip,settings.letter);
   }
   function tick(now){
     requestAnimationFrame(tick);
-    if(!file||!width||document.hidden)return;
+    if(!file||!width||document.hidden||$('bones').open)return;
     const moving=!still&&!probe&&mode==='live'&&clip!=='Manual';
     if(!dirty&&(!moving||now-previous<(renderer instanceof O.Software?48:31)))return;
     if(moving)time+=Math.min(.075,(now-previous)/1000);
+    if(clip==='Letter'&&time>=O.duration('Letter')&&!still){
+      still=true;refresh();
+    }
     if(clip==='Hello'&&time>=4){
       clip='Idle';time=0;refresh();
     }
@@ -356,6 +423,13 @@
   function down(e){
     if(!file||drag||e.button!==0)return;
     const q=local(e);const [sx,sy]=at(...q);
+    if(mode==='erase'){
+      if(strokes.length>=3000)return;
+      const start=[+$('brushSize').value,...q.map(n=>O.clamp(n,0,1024))];
+      strokes.push(start);drag={id:e.pointerId,stroke:start};
+      e.currentTarget.setPointerCapture(e.pointerId);brushPos=q;
+      O.erase(brushSource.getContext('2d'),[start]);refresh();return;
+    }
     if(mode==='edit'&&!probe&&mark>=0){
       placePoint(pointerOrder[mark],q);
       mark=mark===2?-1:mark+1;
@@ -379,6 +453,15 @@
   }
   function move(e){
     if(!file)return;
+    if(mode==='erase'){
+      brushPos=local(e).map(n=>O.clamp(n,0,1024));dirty=true;
+      if(drag?.stroke&&e.pointerId===drag.id){
+        const s=drag.stroke,prev=s.slice(-2);
+        O.erase(brushSource.getContext('2d'),[[s[0],...prev,...brushPos]]);
+        s.push(...brushPos);
+      }
+      return;
+    }
     if(clip==='Track'&&mode==='live'&&!still){
       const f=O.faceInfo(settings),[x,y]=local(e);
       follow.tx=O.clamp((x-f.cx)/330,-1,1);follow.ty=O.clamp((f.cy-y)/310,-1,1);
@@ -407,7 +490,10 @@
     const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
     if(delta){e.preventDefault();placePoint(selected,settings[selected].map((n,i)=>n+delta[i]*(e.shiftKey?4:1)));refresh()}
   };
-  function pause(){still=!still;previous=performance.now();refresh()}
+  function pause(){
+    if(clip==='Letter'&&time>=O.duration('Letter'))time=0;
+    still=!still;previous=performance.now();refresh();
+  }
   for(const el of all('[data-mode]'))el.onclick=()=>setMode(el.dataset.mode);
   for(const el of all('[data-back]'))el.onclick=()=>{stage.dataset.tone=el.dataset.back;refresh()};
   for(const el of all('[data-clip]'))el.onclick=()=>{
@@ -427,6 +513,15 @@
   $('import').onclick=()=>$('pick').click();
   $('pick').onchange=()=>{const f=$('pick').files[0];$('pick').value='';openFile(f)};
   $('sample').onclick=demo;
+  $('bonesOpen').onclick=()=>{
+    if(!file||busy||loading||mode==='erase'||O.reason(settings))return;
+    if(mode==='edit')setMode('live');
+    if(updateArt)repaint();
+    try{
+      O.openRig({file,settings,sheet:file.sheet||handImage,lang,save:()=>save('project')});
+    }catch(e){fail(e)}
+  };
+  $('bones').addEventListener('close',()=>{previous=performance.now();dirty=true});
   $('calibrate').onclick=()=>setMode('edit');
   $('apply').onclick=()=>setMode('live');
   $('cancel').onclick=()=>{
@@ -444,24 +539,89 @@
   $('in').onclick=()=>zoomBy(1.3);$('out').onclick=()=>zoomBy(1/1.3);
   $('pct').onclick=()=>zoom>1?fit():focusFace();
   $('faceZoom').onclick=focusFace;$('fitBtn').onclick=fit;
-  $('rest').onclick=()=>{Object.assign(manual,O.neutral);probe='';refresh()};
+  $('rest').onclick=()=>{Object.assign(manual,rest);probe='';refresh()};
   $('reset').onclick=()=>{settings.strength=1;settings.hair=1;compile();refresh()};
   $('playToggle').onclick=pause;
   $('guide').onclick=()=>$('helpBox').showModal();
   $('closeHelp').onclick=()=>$('helpBox').close();
   $('lang').onclick=()=>{en=!en;updateText()};
   document.addEventListener('keydown',e=>{
-    if($('helpBox').open||busy||loading)return;
-    if(e.key==='Escape'){mark=-1;probe='';refresh()}
+    if($('bones').open||$('helpBox').open||busy||loading)return;
+    if(e.target.matches('textarea,select'))return;
+    if(e.key==='Escape'){
+      if(mode==='erase'){endErase(false);return}
+      mark=-1;probe='';refresh();
+    }
     if(e.code==='Space'&&mode==='live'&&!e.target.matches('input,button,a')){e.preventDefault();pause()}
   });
-  document.addEventListener('paste',e=>{if(e.clipboardData.files.length)openFile(e.clipboardData.files[0])});
-  document.addEventListener('dragover',e=>{e.preventDefault();$('dropHint').hidden=false});
+  document.addEventListener('paste',e=>{if(!$('bones').open&&e.clipboardData.files.length)openFile(e.clipboardData.files[0])});
+  document.addEventListener('dragover',e=>{e.preventDefault();if(!$('bones').open)$('dropHint').hidden=false});
   document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('dropHint').hidden=true});
-  document.addEventListener('drop',e=>{e.preventDefault();$('dropHint').hidden=true;openFile(e.dataTransfer.files[0])});
+  document.addEventListener('drop',e=>{e.preventDefault();$('dropHint').hidden=true;if(!$('bones').open)openFile(e.dataTransfer.files[0])});
+
+  function updatePart() {
+    const [,,w,h]=O.partBox($('part').value);
+    $('partSize').textContent=w+' × '+h+lang(' · 透明 PNG',' · Transparent PNG');
+  }
+  $('part').onchange=updatePart;
+  $('kitSave').onclick=async()=>{
+    const id=$('part').value;
+    const png=await O.png(O.part(file.sheet||handImage,id));
+    O.download(new Blob([png],{type:'image/png'}),id==='all'?'Hand.png':id+'.png');
+  };
+  $('kitImport').onclick=()=>$('kitFile').click();
+  $('kitFile').onchange=async()=>{
+    const input=$('kitFile').files[0],id=$('part').value;
+    $('kitFile').value='';if(!input||busy||loading)return;
+    loading=true;refresh();
+    try{
+      const tile=await O.readTile(input,id);
+      file.sheet=O.replace(file.sheet||handImage,id,tile);
+      repaint();say('部件已替换。保存工程可以保留修改。','Part replaced. Save your project to keep it.');
+    }catch(e){fail(e)}finally{loading=false;refresh()}
+  };
+  $('kitReset').onclick=()=>{
+    const id=$('part').value;
+    file.sheet=id==='all'?null:O.replace(file.sheet||handImage,id,O.part(handImage,id));
+    repaint();
+  };
+  $('letterBody').oninput=()=>{if(file)file.letterBody=$('letterBody').value};
+  for(const b of all('[data-template]'))b.onclick=()=>{
+    const letter=b.dataset.template==='letter';
+    settings.letter=letter;
+    clip=letter?'Letter':'Idle';probe='';mode='live';time=0;previous=performance.now();still=false;
+    fit();repaint();document.querySelector('.controls').scrollTop=0;
+  };
+  $('mirror').onclick=()=>{settings.mirror=!settings.mirror;settings.armX=-settings.armX;repaint()};
+  $('resetHand').onclick=()=>{
+    Object.assign(settings,file.clean?{...coverHand,mirror:false}:{handScale:1,armX:0,armY:0,mirror:false});compile();refresh();
+  };
+  function showMask() {
+    brushSource=O.maskPlate(source,strokes);brushPos=null;refresh();
+  }
+  $('retouch').onclick=()=>{
+    if(updateArt)repaint();
+    strokes=file.strokes?.slice()||[];mode='erase';probe='';showMask();fit();
+    document.querySelector('.controls').scrollTop=0;
+  };
+  $('brushSize').oninput=()=>{
+    const el=$('brushSize');$('brushValue').value=el.value;
+    el.style.setProperty('--value',100*(el.value-el.min)/(el.max-el.min)+'%');dirty=true;
+  };
+  $('brushSize').oninput();
+  $('undoErase').onclick=()=>{strokes.pop();showMask()};
+  $('restoreArm').onclick=()=>{strokes=[];showMask()};
+  editor.addEventListener('pointerleave',()=>{brushPos=null;dirty=true});
+  function endErase(apply) {
+    if(apply)file.strokes=strokes;
+    strokes=[];drag=null;brushSource=brushPos=null;mode='live';
+    clip='Letter';time=0;still=false;previous=performance.now();fit();repaint();
+  }
+  $('finishErase').onclick=()=>endErase(true);
+  $('cancelErase').onclick=()=>endErase(false);
 
   async function save(kind) {
-    if(!file||loading||busy||updateArt||mode==='edit'||O.reason(settings))return;
+    if(!file||loading||busy||updateArt||mode==='edit'||mode==='erase'||O.reason(settings))return;
     busy=true;refresh();
     const prev=still;still=true;
     const panel=document.querySelector('.controls');
@@ -470,9 +630,15 @@
     try{
       await new Promise(r=>setTimeout(r,40));
       const blob=kind==='model'?await O.exportModel(rig,art):
-        kind==='psd'?O.psd(settings,art):new Blob([JSON.stringify({format:'OnePicLive/1',settings,
-          png:file.source.toDataURL('image/png'),rect:file.rect})],{type:'application/json'});
-      const filename={model:'OnePicLive.zip',psd:'Portrait.psd',project:'Portrait.onepic'}[kind];
+        kind==='psd'?O.psd(settings,art,rig):
+        kind==='scene'?await O.interactive(settings,art,file.letterBody||'',en?
+          (/^(ja|ko)/i.test(preferred)?preferred.slice(0,2).toLowerCase():'en'):
+          (/^zh-(TW|HK|Hant)/i.test(preferred)?'zh-TW':'zh-CN')):
+        new Blob([JSON.stringify({format:'OnePicLive/2',settings,
+          png:file.source.toDataURL('image/png'),rect:file.rect,strokes:file.strokes,
+          body:file.body,clean:file.clean?.toDataURL('image/png'),
+          sheet:file.sheet?.toDataURL('image/png'),letterBody:file.letterBody})],{type:'application/json'});
+      const filename={model:'OnePicLive.zip',psd:'Portrait.psd',project:'Portrait.onepic',scene:'Letter.html'}[kind];
       O.download(blob,filename);
       say('已生成 '+filename+'，请在下载列表查看。',filename+' generated. Check your downloads.');
     }catch(e){
@@ -480,6 +646,7 @@
       say('导出失败，请换用新版浏览器或缩小图片。','Export failed. Use a recent browser or a smaller image.',5200);
     }finally{panel.inert=false;still=prev;busy=false;refresh()}
   }
+  $('scene').onclick=()=>save('scene');
   $('export').onclick=()=>save('model');$('psd').onclick=()=>save('psd');$('save').onclick=()=>save('project');
   new ResizeObserver(viewport).observe(stage);
   window.addEventListener('resize',viewport);

@@ -107,7 +107,7 @@ async function exercise(browser){
   await page.locator('#range-AngleX').press('End');
   const project=await take('#save','Portrait.onepic');
   const data=JSON.parse(project);
-  assert.equal(data.format,'OnePicLive/1');
+  assert.equal(data.format,'OnePicLive/2');
   assert.equal(data.settings.mouthHeight,1.01);
   assert.ok(Math.abs(data.settings.mouth[0]-465.6)<1);
   await click('#sample');
@@ -126,6 +126,30 @@ async function exercise(browser){
   assert.equal(psd.readUInt32BE(14),2048);
   assert.equal(psd.readInt16BE(42),-7);
 
+  // The hand-off and free rig are independent exports. Both work offline.
+  await click('[data-template="letter"]');await ready();
+  const hand=unpack(await take('#export','OnePicLive.zip'));
+  const letter=JSON.parse(hand[root+'Portrait.model3.json']).FileReferences;
+  assert.equal(letter.Textures.length,3);assert.ok(hand[root+letter.Motions.Letter[0].File]);
+  const pageData=await take('#scene','Letter.html');
+  assert.match(pageData.toString(),/id="portrait"/);
+  await click('#bonesOpen');await click('[data-rig=mask]');
+  await click('#bindMask');await click('#kitR');await click('#kitL');
+  await click('#rigKey');
+  await page.locator('#rigTime').press('End');
+  await page.locator('#jointName').selectOption('IndexRCurl');
+  await page.locator('#jointValue').press('End');await click('#rigKey');
+  const rig=unpack(await take('#rigZip','OnePicLive-Rig.zip'));
+  const model=JSON.parse(rig[root+'Portrait.model3.json']).FileReferences;
+  assert.equal(model.Textures.length,3);
+  const action=JSON.parse(rig[root+model.Motions.Action[0].File]);
+  assert.equal(action.Curves.find(c=>c.Id==='ParamIndexRCurl').Segments.at(-1),1);
+  const saved=JSON.parse(await take('#rigSave','Portrait.onepic'));
+  assert.ok(saved.body.kitR&&saved.body.kitL);
+  assert.equal(saved.body.keys.length,2);
+  await click('#rigExit');
+  await click('[data-template="portrait"]');await ready();
+
   await file('bad.onepic',Buffer.from('{"format":"unrelated"}'));
   await page.waitForFunction(()=>document.getElementById('alert').textContent.includes('工程内容无效'));
   assert.equal(await page.locator('#name').textContent(),'again.onepic');
@@ -136,7 +160,7 @@ async function exercise(browser){
   assert.equal(requests.length,initial,'unexpected network request after startup');
   assert.deepEqual(errors,[]);
   console.log('OK:',online?'HTTPS':'offline',target.pathname.endsWith('.html')&&!target.pathname.endsWith('index.html')?'single file':'website',
-    process.env.ONEPIC_CPU?'CPU fallback':'default renderer',Object.keys(files).length,'ZIP entries, PSD, project, mobile');
+    process.env.ONEPIC_CPU?'CPU fallback':'default renderer',Object.keys(files).length,'portrait entries, PSD, project, letter HTML, rig Action, mobile');
 }
 
 (async()=>{

@@ -136,7 +136,11 @@ globalThis.OnePic = (() => {
         return !n.parent?p:[(p[0]-span[0])/span[2],(p[1]-span[1])/span[3]];
       }));
     }
-    return {grids,settings:s};
+    if(s.letter){
+      const extra=OnePic.compileHand(s,f);
+      Object.assign(grids,extra);
+    }
+    return {grids,settings:s,spec:s.letter?OnePic.letterSpec:spec};
   }
 
   function interval(values,x) {
@@ -173,6 +177,7 @@ globalThis.OnePic = (() => {
   class Player{
     constructor(rig) {
       this.rig=rig;
+      const {tree,layers}=rig.spec;
       this.nodes=Object.fromEntries(tree.map(n=>[n.id,{...n,now:new Float32Array(rig.grids[n.id][0].length)}]));
       this.meshes=layers.map(m=>{
         const local=grid(m.nx,m.ny,(u,v)=>m.id==='Portrait'?[(u*size-span[0])/span[2],(v*size-span[1])/span[3]]:[u,v]);
@@ -180,8 +185,8 @@ globalThis.OnePic = (() => {
       });
     }
     pose(values) {
-      const p={...neutral,...values};
-      for(const def of tree) {
+      const p={...neutral,...this.rig.spec.handRest,...this.rig.spec.freeRest,...values};
+      for(const def of this.rig.spec.tree) {
         const n=this.nodes[def.id];
         sample(n.axes,this.rig.grids[n.id],p,n.now);
         if(n.parent)apply(this.nodes[n.parent],n.now,n.now);

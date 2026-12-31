@@ -9,7 +9,8 @@
     for(let j=2;j<ks.length;j+=2)if(t<=ks[j])return mix(ks[j-1],ks[j+1],range(t,ks[j-2],ks[j]));
     return ks.at(-1);
   }
-  function pose(t,clip='Idle') {
+  function pose(t,clip='Idle',letter=false) {
+    if (letter && OnePic.cues.tracks[clip])return OnePic.cues.mapped(OnePic.cues.tracks[clip][1](t));
     const hello=clip==='Hello',d=hello?4:8;
     const u=circle*t/d,a=hello?.52:1;
     const p={...neutral,Breath:.45-.41*Math.cos(hello?u:u*2)};
@@ -37,13 +38,17 @@
     }
     // The browser approximation is not baked into motions; the runtime uses physics3.
     p.HairFront=.22*Math.sin(2*u-.7)+.025*p.AngleZ;
+    if(letter)Object.assign(p,OnePic.handRest,{Reach:-.5+.047*Math.sin(2*u),Flick:.11*Math.sin(2*u)});
     return p;
   }
-  function motion(id) {
-    const duration=id==='Idle'?8:4,fps=30,steps=fps*duration;
-    const frames=Array.from({length:steps+1},(_,i)=>pose(i/fps,id));
+  function duration(id) {
+    return id==='Idle'?8:id==='Hello'?4:OnePic.cues.tracks[id][0];
+  }
+  function motion(id,letter=false) {
+    const seconds=duration(id),fps=30,steps=Math.round(fps*seconds);
+    const frames=Array.from({length:steps+1},(_,i)=>pose(i/fps,id,letter));
     const curves=[];let n=0;
-    for(const k of Object.keys(neutral)){
+    for(const k of Object.keys(frames[0])){
       if(k==='HairFront')continue;
       const val=frames.map(v=>+v[k].toFixed(5));
       const seg=[0,val[0]];
@@ -53,7 +58,7 @@
       }
       curves.push({Target:'Parameter',Id:'Param'+k,Segments:seg});
     }
-    return {Version:3,Meta:{Duration:duration,Fps:fps,Loop:id==='Idle',AreBeziersRestricted:true,
+    return {Version:3,Meta:{Duration:seconds,Fps:fps,Loop:id==='Idle',AreBeziersRestricted:true,
       CurveCount:curves.length,TotalSegmentCount:n,TotalPointCount:n+curves.length,
       UserDataCount:0,TotalUserDataSize:0,FadeInTime:.2,FadeOutTime:.2},Curves:curves};
   }
@@ -71,20 +76,23 @@
         Normalization:{Position:span(1.7),Angle:span(5)}}]};
   }
   const faces={Smile:{MouthForm:.96},Wink:{EyeLOpen:0,MouthForm:.65},Surprise:{MouthForm:-.64,MouthOpenY:.76}};
-  function runtime() {
+  function runtime(spec=OnePic.spec) {
+    const hand=!!spec.handRest;
     const groups={EyeBlink:['EyeLOpen','EyeROpen'],LipSync:['MouthOpenY']};
     const refs={Moc:'Portrait.moc3',Textures:['textures/portrait.png','textures/face.png'],
       Physics:'Portrait.physics3.json',DisplayInfo:'Portrait.cdi3.json',Expressions:[],Motions:{}};
+    if(hand)refs.Textures.push('textures/hand.png');
     const files={'Portrait.model3.json':{Version:3,FileReferences:refs,
       Groups:Object.entries(groups).map(([Name,v])=>({Name,Target:'Parameter',Ids:v.map(x=>'Param'+x)})),HitAreas:[]},
       'Portrait.physics3.json':physics(),
       'Portrait.cdi3.json':{Version:3,ParameterGroups:[],Parts:[{Id:'PartPortrait',Name:'Portrait'}],
-        Parameters:Object.keys(neutral).map(Name=>({Id:'Param'+Name,Name,GroupId:''})),
-        Drawables:OnePic.spec.layers.map(({id:Name})=>({Id:'ArtMesh_'+Name,Name})),
+        Parameters:Object.keys(spec.ids).map(Name=>({Id:'Param'+Name,Name,GroupId:''})),
+        Drawables:spec.layers.map(({id:Name})=>({Id:'ArtMesh_'+Name,Name})),
         CombinedParameters:[['ParamAngleX','ParamAngleY'],['ParamEyeBallX','ParamEyeBallY']]}};
-    for(const id of ['Idle','Hello']){
+    const ids=hand?['Idle','Hello',...Object.keys(OnePic.cues.tracks)]:['Idle','Hello'];
+    for(const id of ids){
       const File='motions/'+id+'.motion3.json';
-      refs.Motions[id]=[{File,FadeInTime:.2,FadeOutTime:.2}];files[File]=motion(id);
+      refs.Motions[id]=[{File,FadeInTime:.2,FadeOutTime:.2}];files[File]=motion(id,hand);
     }
     for(const [Name,vals]of Object.entries(faces)) {
       const File='expressions/'+Name+'.exp3.json';refs.Expressions.push({Name,File});
@@ -93,5 +101,5 @@
     }
     return files;
   }
-  Object.assign(OnePic,{pose,motion,faces,runtime});
+  Object.assign(OnePic,{pose,motion,faces,runtime,duration});
 })();

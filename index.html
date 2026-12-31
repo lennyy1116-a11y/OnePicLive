@@ -7,7 +7,7 @@
 <meta name="description" content="OnePicLive · 从一张正面立绘生成可调的 Live2D 肖像模型。Local portrait rigging, no uploads or API key.">
 <title>OnePicLive · 单图模型工作台</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23006d65'/%3E%3Cpath d='M5 19Q13 3 27 12Q20 29 5 19Z' fill='white'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23006d65'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=020">
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -30,7 +30,7 @@
   </div>
   <div class="privacy"><svg class="ico"><use href="#shield"/></svg><span data-en="Images stay on this device">图片仅在本机处理</span></div>
   <nav>
-    <a id="offline" href="dist/OnePicLive.html" download="OnePicLive.html"><svg class="ico"><use href="#download"/></svg><span data-en="Get offline app">下载离线版</span></a>
+    <a id="offline" href="dist/OnePicLive.html?v=020" download="OnePicLive.html"><svg class="ico"><use href="#download"/></svg><span data-en="Get offline app">下载离线版</span></a>
     <button id="guide"><svg class="ico"><use href="#help"/></svg><span data-en="Guide">使用说明</span></button>
     <button id="lang" aria-label="English / 中文">EN</button>
   </nav>
@@ -62,6 +62,7 @@
       <div class="actions">
         <button data-clip="Idle" data-en="Idle">待机</button>
         <button data-clip="Hello" data-en="Hello">招呼</button>
+        <button data-clip="Letter" data-en="Letter" hidden>递信</button>
         <button data-clip="Track" data-en="Follow">跟随</button>
         <button data-clip="Manual" data-en="Manual">手调</button>
       </div>
@@ -80,11 +81,61 @@
           <button id="import" class="line"><svg class="ico"><use href="#open"/></svg><span data-en="Open">打开图片</span></button>
         </div>
         <p class="hint" data-en="Drop a PNG, JPG, WebP or .onepic project here, or paste an image.">拖入 PNG、JPG、WebP 或 .onepic 工程，也可粘贴图片。</p>
+        <button id="bonesOpen" class="line wide" data-en="Free 2D rig · Full figure">自由骨架 · 全身摆姿</button>
       </section>
       <div id="livePanel">
+        <div id="modes" class="tabs">
+          <button data-template="portrait" data-en="Portrait">基础肖像</button>
+          <button data-template="letter" data-en="Letter hand-off">递信演出</button>
+        </div>
         <section id="manual" hidden>
           <div class="section-title"><h2 data-en="Test parameters">试模参数</h2><button id="rest" class="link" data-en="Reset">归零</button></div>
+          <div id="armParams" hidden></div>
           <div id="params"></div>
+        </section>
+        <section id="handPanel" hidden>
+          <div class="section-title">
+            <h2 data-en="Hand &amp; sleeve">手部与衣袖</h2>
+            <button id="resetHand" class="link" data-en="Reset position">复位</button>
+          </div>
+          <p class="hint" data-en="Adds a pre-rigged arm, not automatic detection. If the old arm shows, erase it or use a clean portrait.">套用预绑手臂，不自动识别原手。出现多余手臂时，擦除原手或改用干净底图。</p>
+          <div class="tests">
+            <button id="mirror" data-en="Flip sides">换到对侧</button>
+            <button id="retouch" data-en="Erase old arm">擦除原手</button>
+          </div>
+          <div id="handPosition"></div>
+          <details id="kitDetails">
+            <summary data-en="Colours &amp; replaceable parts">配色与部件替换</summary>
+            <div id="handColour"></div>
+            <div class="check"><label for="upper" data-en="Sleeve behind torso">躯干后的上臂衣袖</label><input id="upper" role="switch" type="checkbox"></div>
+            <label class="hint" for="part" data-en="Replace art, keeping the original outlines and pivots.">保留轮廓位置和关节，替换对应画稿。</label>
+            <select id="part" aria-label="Part">
+              <option value="all" data-en="Full sheet · 1024 × 1024">整张图集 · 1024 × 1024</option>
+              <option value="Letter" data-en="Envelope">信封</option>
+              <option value="Palm" data-en="Palm">手掌</option>
+              <option value="Thumb" data-en="Thumb">拇指</option>
+              <option value="Index" data-en="Index finger">食指</option>
+              <option value="Middle" data-en="Middle finger">中指</option>
+              <option value="Ring" data-en="Ring finger">无名指</option>
+              <option value="Small" data-en="Little finger">小指</option>
+              <option value="Forearm" data-en="Forearm sleeve">前臂衣袖</option>
+              <option value="Frill" data-en="Cuff">袖口</option>
+              <option value="UpperSleeve" data-en="Upper sleeve">上臂衣袖</option>
+              <option value="Cape" data-en="Shoulder cape">披肩</option>
+            </select>
+            <input type="file" id="kitFile" accept="image/png,.png" hidden>
+            <div class="tests">
+              <button id="kitSave" data-en="Template">下载底图</button>
+              <button id="kitImport" data-en="Load PNG">替换 PNG</button>
+              <button id="kitReset" data-en="Restore">还原</button>
+            </div>
+            <p class="hint" id="partSize"></p>
+          </details>
+          <details id="story">
+            <summary data-en="Interactive letter text">互动信件正文</summary>
+            <label for="letterBody" class="hint" data-en="Optional. Included in the interactive HTML, not the model ZIP.">可留空。只写入互动网页，不写入模型包。</label>
+            <textarea id="letterBody" maxlength="420" rows="4" autocomplete="off"></textarea>
+          </details>
         </section>
         <section>
           <div class="section-title"><h2 data-en="Facial anchors">五官定位</h2><button id="calibrate" class="link"><svg class="ico"><use href="#target"/></svg><span data-en="Adjust">校准</span></button></div>
@@ -102,6 +153,14 @@
           <div class="check"><label for="lips" data-en="Mouth shapes">口型变化</label><input id="lips" type="checkbox" role="switch"></div>
           <div class="check"><label for="removeBg" data-en="Remove solid background">去除纯色背景</label><input id="removeBg" type="checkbox" role="switch"></div>
           <div id="tol" hidden></div>
+        </section>
+      </div>
+      <div id="erasePanel" hidden>
+        <section>
+          <div class="section-title"><h2 data-en="Erase old arm">擦除原手</h2><button id="undoErase" class="link" data-en="Undo stroke">撤销一笔</button></div>
+          <p class="hint" data-en="Paint over the original arm to make it transparent. The new sleeve is hidden while editing. No automatic reconstruction behind the arm.">涂掉原图中多余的手臂，擦过的地方会透明。此时隐藏新衣袖，不会自动补画被挡住的背景。</p>
+          <div class="slider"><label for="brushSize" data-en="Brush">笔刷大小</label><input type="range" min="4" max="140" value="52" id="brushSize"><output id="brushValue" for="brushSize">52</output></div>
+          <button id="restoreArm" class="line wide" data-en="Restore original arm">恢复原图手臂</button>
         </section>
       </div>
       <div id="editPanel" hidden>
@@ -129,13 +188,17 @@
     </div>
     <footer>
       <div id="saveRow">
-        <button class="primary wide" id="export"><svg class="ico"><use href="#download"/></svg><span data-en="Export Live2D ZIP">导出 Live2D 模型包</span></button>
+        <div id="downloads">
+          <button class="primary wide" id="export"><svg class="ico"><use href="#download"/></svg><span data-en="Export Live2D ZIP">导出 Live2D 模型包</span></button>
+          <button class="primary" id="scene" data-en="Interactive HTML" hidden>导出互动页</button>
+        </div>
         <div class="secondary">
           <button id="psd" data-en="Layered PSD">分层 PSD</button>
           <button id="save" data-en="Save project">保存工程</button>
           <button id="sample" data-en="Demo">示例</button>
         </div>
       </div>
+      <div id="eraseRow" hidden><button id="cancelErase" class="line" data-en="Cancel">取消</button><button id="finishErase" class="primary" data-en="Apply &amp; preview">应用并预览</button></div>
       <div id="applyRow" hidden>
         <button id="cancel" class="line" data-en="Cancel">取消</button>
         <button class="primary" id="apply"><span data-en="Apply &amp; preview">应用并预览</span><svg class="ico"><use href="#arrow"/></svg></button>
@@ -152,19 +215,99 @@
   <h3 data-en="3. Test and download">3. 试动与下载</h3>
   <p data-en="Unzip the package and open Portrait.model3.json in a compatible Cubism 5 runtime. Keep the whole folder together. The preview uses our own mesh player.">解压模型包，用兼容 Cubism 5 的运行环境打开 Portrait.model3.json，保留整个文件夹。页面预览使用自研网格播放器。</p>
   <p data-en="Save a .onepic file to resume with Open. It includes the normalized image. The layered PSD is artwork, not a Cubism Editor model.">用「保存工程」下载含标准化原图的 .onepic 文件，下次从「打开图片」载入。分层 PSD 是画稿，不是 Cubism Editor 模型文件。</p>
-  <p class="notice" data-en="A starter portrait rig: subtle head turns, breath, eye and mouth patches. No automatic hand rig, hidden-side reconstruction or full-body 3D.">适合轻转头、呼吸和基础眼口。不会自动补出完整侧脸、手部骨骼或全身三维结构。</p>
-  <a id="offlineHelp" href="dist/OnePicLive.html" download="OnePicLive.html" data-en="Download offline HTML">下载离线单文件</a>
+  <h3 data-en="4. Add the letter hand-off">4. 做递信动作</h3>
+  <p data-en="Choose Letter hand-off. Place the included sleeve and hand on a portrait without a visible arm on that side. Flip or reposition the kit, then try the Letter clip and export the interactive page.">选「递信演出」，在手臂不入镜的那一侧对齐手掌与衣袖。可以换边、调位置、改配色、替换部件。试播「递信」，再导出互动页。</p>
+  <p data-en="Full figure: align the joints, correct the colored regions, and use Pose to drag limbs. Set keys to export an Action motion.">全身图：进入「自由骨架」，对准骨点、涂改分区，再拖动手腕或脚踝。记录关键帧后可导出 Action 动作。</p>
+  <p class="notice" data-en="No AI required. This is a preset hand rig, not automatic rigging of fingers in the original picture. Hidden areas and large costume changes need additional artwork.">不需要 AI。递信使用预绑部件，不会把原图手指自动拆开绑定。被挡住的部分或大幅换装需要另备画稿。</p>
+  <a id="offlineHelp" href="dist/OnePicLive.html?v=020" download="OnePicLive.html" data-en="Download offline HTML">下载离线单文件</a>
   <a href="https://github.com/lennyy1116-a11y/OnePicLive" target="_blank" rel="noopener noreferrer" data-en="Source and usage notes on GitHub">在 GitHub 查看源码与使用说明</a>
 </dialog>
+<dialog id="bones" aria-labelledby="rigHeading">
+  <div id="rigRoot">
+    <div id="rigStage">
+      <canvas id="rigArt"></canvas><canvas id="rigOverlay"></canvas>
+      <div class="toolbar"><div class="tabs">
+        <button data-rig="joints" data-en="Joints">对骨点</button>
+        <button data-rig="mask" data-en="Regions">修分区</button>
+        <button data-rig="pose" data-en="Pose">自由摆姿</button>
+      </div>
+      <div class="zoom"><button id="rigFit" data-en="Fit">适应</button><button id="rigOut">−</button><button id="rigIn">+</button></div></div>
+      <div id="rigMessage" role="status"></div>
+    </div>
+    <aside>
+      <div class="section-title rigTitle"><h2 id="rigHeading" data-en="Free 2D rig">自由骨架 · 2D</h2><button id="rigExit" data-en="Done">完成</button></div>
+      <div class="controls">
+        <section id="rigAlign">
+          <p class="hint" data-en="Use a full figure with visible limbs. Drag joints onto the artwork. A single picture cannot reveal hidden surfaces.">推荐用四肢分开的全身图。拖动圆点对齐肩肘腕、胯膝踝，手脚尖决定朝向。看不见的面需要另画。</p>
+          <div class="check"><label for="rigRemove" data-en="Remove solid background">去除纯色背景</label><input id="rigRemove" type="checkbox" role="switch"></div>
+          <div class="slider"><label for="hem" data-en="Skirt length">裙摆长度</label><input id="hem" type="range" min="0" max=".55" step=".005"><output for="hem" id="hemV"></output></div>
+          <div class="tests"><button id="rigEstimate" data-en="Reset joints">重估骨点</button><button id="rigMirror" data-en="Copy left to right">左侧对称到右</button></div>
+          <button class="primary wide" id="bindPose" data-en="Bind &amp; pose">绑定并试动</button>
+        </section>
+        <section id="rigMask" hidden>
+          <p class="hint" data-en="Paint over a region to assign it to a bone. Use the wheel to zoom, drag with Shift to pan.">选部件，在原画上涂抹分配像素。滚轮缩放，按住 Shift 拖动画面。</p>
+          <select id="labelBrush" aria-label="Region"></select>
+          <div class="slider"><label for="maskSize" data-en="Brush">笔刷大小</label><input id="maskSize" type="range" min="2" max="140" value="31"><output id="maskV" for="maskSize"></output></div>
+          <div class="tests"><button id="rigUndo" data-en="Undo stroke">撤销一笔</button><button id="rigUnmask" data-en="Clear strokes">清空笔迹</button></div>
+          <button class="primary wide" id="bindMask" data-en="Bind &amp; pose">绑定并试动</button>
+        </section>
+        <section id="rigPose" hidden>
+          <p class="hint" data-en="Drag a wrist or ankle for two-bone IK. Drag elbow or knee to rotate. The preview is flat; repair seams in Regions.">拖腕踝带动整条肢体，拖肘膝转动上段。出现断口时回「修分区」调整，复杂遮挡需要另备画稿。</p>
+          <div class="check"><label for="showJoints" data-en="Show joints">显示骨点</label><input type="checkbox" id="showJoints" role="switch" checked></div>
+          <div class="check"><label for="bendSide" data-en="Reverse IK bend">反转肘膝弯向</label><input type="checkbox" id="bendSide" role="switch"></div>
+          <select id="jointName" aria-label="Joint"></select>
+          <div class="slider"><label for="jointValue" id="jointCaption" data-en="Angle">角度</label><input id="jointValue" type="range"><output for="jointValue" id="jointV"></output></div>
+          <div class="tests"><button id="rigZero" data-en="Reset pose">姿势归零</button><button id="rigKey" data-en="Set keyframe">记录关键帧</button></div>
+          <div class="slider"><label for="rigTime" data-en="Time">时间</label><input type="range" id="rigTime" min="0" max="8" step=".01" value="0"><output id="timeV" for="rigTime"></output></div>
+          <div class="tests"><button id="rigPlay" data-en="Play">播放</button><button id="rigDelete" data-en="Delete key">删当前帧</button><button id="rigClear" data-en="Clear keys">清空动作</button></div>
+          <div id="keyRows"></div>
+          <div class="tests"><button data-rigmove="wave" data-en="Wave">挥手</button><button data-rigmove="bow" data-en="Nod">点头</button><button data-rigmove="step" data-en="Step">迈步</button></div>
+        </section>
+        <section id="rigHand">
+          <div class="section-title"><h2 data-en="Swap hands">手部换绑</h2></div>
+          <p class="hint" data-en="Optional articulated parts replace the painted hands. Match wrists and fingertips first. Curl individual digits in Pose.">用可分指部件替换原手，先对准手腕和指尖，再在摆姿里调整每根手指。图集可在递信演出中替换。</p>
+          <div class="check"><label for="kitR" data-en="Screen-left hand">替换画面左手</label><input type="checkbox" id="kitR" role="switch"></div>
+          <div class="slider" id="scaleRwrap"><label for="scaleR" data-en="Left size">左手大小</label><input type="range" id="scaleR" min=".4" max="2" step=".01"><output id="scaleRV" for="scaleR"></output></div>
+          <div class="check"><label for="kitL" data-en="Screen-right hand">替换画面右手</label><input type="checkbox" id="kitL" role="switch"></div>
+          <div class="slider" id="scaleLwrap"><label for="scaleL" data-en="Right size">右手大小</label><input type="range" id="scaleL" min=".4" max="2" step=".01"><output id="scaleLV" for="scaleL"></output></div>
+        </section>
+        <section id="rigRef">
+          <div class="section-title"><h2 data-en="3D pose reference">3D 姿势参考</h2></div>
+          <p class="hint" data-en="Use a rigged humanoid GLB / VRM. Transfers projected joint directions from the first clip, not the mesh. No 3D generation.">需要带人形骨骼的 GLB / VRM，或带指骨的手套。导入关节方向和首段动作，不导入网格，不生成三维模型。</p>
+          <input type="file" id="refFile" accept=".glb,.vrm" hidden>
+          <button class="line wide" id="openRef" data-en="Open GLB / VRM">打开 GLB / VRM</button>
+          <div id="refTools" hidden>
+            <div class="slider"><label for="refYaw" data-en="Projection">投影视角</label><input type="range" id="refYaw" min="-160" max="160" step="1" value="0"><output id="refV" for="refYaw"></output></div>
+            <button id="bake" class="primary wide" data-en="Replace timeline">将参考写入时间轴</button>
+          </div>
+        </section>
+      </div>
+      <footer><div><button id="rigZip" class="primary wide" data-en="Export rig ZIP">导出骨架模型包</button>
+      <div class="secondary"><button id="rigSave" data-en="Save project">保存工程</button><button id="rigBack" data-en="Back to portrait">返回肖像</button></div></div></footer>
+    </aside>
+  </div>
+</dialog>
 <noscript>OnePicLive 需要开启 JavaScript。Enable JavaScript to run the local editor.</noscript>
-<script src="src/rig.js"></script>
-<script src="src/basis.js"></script>
-<script src="src/moc.js"></script>
-<script src="src/portrait.js"></script>
-<script src="src/motion.js"></script>
-<script src="src/render.js"></script>
-<script src="src/export.js"></script>
-<script src="src/demo.js"></script>
-<script src="src/app.js?v=letter1"></script>
+<script src="src/rig.js?v=020"></script>
+<script src="src/hands.js?v=020"></script>
+<script src="src/cues.js?v=020"></script>
+<script src="src/skeleton.js?v=020"></script>
+<script src="src/bodyrig.js?v=020"></script>
+<script src="src/bodymotion.js?v=020"></script>
+<script src="src/freebasis.js?v=020"></script>
+<script src="src/reference.js?v=020"></script>
+<script src="src/basis.js?v=020"></script>
+<script src="src/handbasis.js?v=020"></script>
+<script src="src/moc.js?v=020"></script>
+<script src="src/portrait.js?v=020"></script>
+<script src="src/motion.js?v=020"></script>
+<script src="src/render.js?v=020"></script>
+<script src="src/export.js?v=020"></script>
+<script src="src/demo.js?v=020"></script>
+<script src="src/sheets.js?v=020"></script>
+<script src="src/theater.js?v=020"></script>
+<script src="src/skin.js?v=020"></script>
+<script src="src/studio.js?v=020"></script>
+<script src="src/app.js?v=020"></script>
 </body>
 </html>
