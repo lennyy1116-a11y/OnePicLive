@@ -2,6 +2,8 @@
 *.jpg -text
 *.png -text
 *.gif -text
+*.mp4 -text
+showcase/letter.html linguist-generated=true
 *.webp -text
 src/basis.js linguist-generated=true
 src/demo.js linguist-generated=true

@@ -1,16 +1,27 @@
+[简体中文](README.md)　·　[繁體中文](README.zh-TW.md)　·　[English](README.en.md)　·　[日本語](README.ja.md)　·　[한국어](README.ko.md)
+
 # OnePicLive
 
-**一张正面立绘，校准双眼和嘴，导出可运行的 Live2D 肖像模型。** 不用注册、填 API Key、安装 Python 或下载模型权重。图片、标点和打包都在浏览器里处理。
+**用自己的立绘做一个会动的肖像。无需配合 AI。** 打开一张已经画好的正面图，确认双眼和嘴三个点，即可预览、导出 Live2D 模型和分层 PSD。不用账号、API Key、Python 或模型权重，图片留在浏览器里。
 
-[**打开在线版**](https://lennyy1116-a11y.github.io/OnePicLive/)　·　[**下载离线版**](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest/download/OnePicLive.html)　·　[示例模型](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest/download/OnePicLive-Mira.zip)　·　[English](#english)
+[**打开工作台**](https://lennyy1116-a11y.github.io/OnePicLive/)　·　[**下载离线版**](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest/download/OnePicLive.html)　·　[**试玩《未寄出的信》**](https://lennyy1116-a11y.github.io/OnePicLive/showcase/letter.html?lang=zh-CN)　·　[观看完整动作](https://lennyy1116-a11y.github.io/OnePicLive/showcase/letter.mp4)
 
-![OnePicLive 工作台实拍：明日香 · 来信](docs/asuka-studio.jpg)
+## 工具能做什么？哪些是另外制作的？
 
-> 展示图使用「明日香 · 来信」同人立绘，来自实际标点与预览。角色仅作界面演示；网站内置和可下载的模型示例是原创角色 Mira。
+| | 得到的效果 | 需要准备 |
+| --- | --- | --- |
+| **工作台 · 基础肖像** | 轻转头、眨眼、视线、口型、呼吸和局部发丝摆动 | 一张成图和手动校准。无需 AI，不自动生成画稿。 |
+| **进阶案例 · 未寄出的信** | 递信、手指松开、迟疑收手、发饰互动、拆信 | 另做的 53 层画稿、33 个参数、动作和互动脚本。制作时用过 AI 辅助补画，播放不需要 AI。 |
+
+[![OnePicLive 工作台实际截图：明日香 · 来信](docs/asuka-studio.jpg)](https://lennyy1116-a11y.github.io/OnePicLive/)
+
+> 此图的服装、手势和信封在导入前就已画好，画稿另做了去底处理。工作台负责标点、眨眼、张嘴和形变。下载的示例模型是原创角色 [Mira](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest/download/OnePicLive-Mira.zip)。
+
+**[进入完整互动演出](https://lennyy1116-a11y.github.io/OnePicLive/showcase/letter.html?lang=zh-CN)**：等她伸出手，点信封、拆信；也可以先不接，看她把信收回。轻触向日葵发饰试试。静音，支持五种语言。单独的 [MP4](https://lennyy1116-a11y.github.io/OnePicLive/showcase/letter.mp4) 是 7.6 秒的完整递信动作，分支和信件在互动网页里。
 
 ## 先用示例试一次
 
-1. 打开网页，点 **招呼** 看 Mira 转头、眨眼、说话。选 **跟随** 可以让她看向指针。
+1. 打开网页，点 **招呼** 看 Mira 转头、眨眼、做口型。选 **跟随** 可以让她看向指针。
 2. 点 **导出 Live2D 模型包**，解压 ZIP，整个文件夹一起保留。入口是 `Portrait.model3.json`，不是单独的 `.moc3`。
 3. 换自己的图：点 **打开图片**，或拖入、粘贴图片。推荐单人、接近正面、双眼睁开、嘴唇闭合的透明底半身立绘。
 4. 检查预估的三个点。偏了就选 **重新点三处**，依次点**画面左眼 → 画面右眼 → 嘴中心**。框住睫毛和嘴线，避开眉毛。用 **检查闭眼 / 检查张嘴** 看拆层效果，调整范围后点 **应用并预览**。
@@ -36,16 +47,4 @@
 
 [导入、参数、修正残影](docs/USAGE.md) · [从源码运行、测试和重建](docs/DEVELOPMENT.md) · [MIT](LICENSE) · [素材与第三方说明](THIRD_PARTY.md)
 
-## English
-
-[**Launch**](https://lennyy1116-a11y.github.io/OnePicLive/) · [**Download a standalone HTML file**](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest/download/OnePicLive.html) · [Sample rig](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest/download/OnePicLive-Mira.zip)
-
-Open a front-facing illustration with both eyes open and lips closed. Check the estimated anchors or click **Set three points**: screen-left eye, screen-right eye, mouth center. Cover the lashes but not the brows. Test blink and lips, **Apply & preview**, then export. Keep the extracted folder intact and load `Portrait.model3.json` in a compatible Cubism 5 runtime.
-
-All processing runs in the browser. No sign-in, API key, model weights, analytics, or image upload. A modern desktop browser is recommended. The app supports PNG, JPEG and WebP. Save a **.onepic** project to resume editing. The project includes your normalized image, even when background removal is enabled.
-
-This is a starter portrait rig, not full-body rigging or generative inpainting. Hair and shoulder motion use regional warps. The seven-layer PSD is editable artwork, **not** a Cubism Editor project. No `.cmo3` or `.can3` export. The preview uses its own renderer; VTube Studio face tracking has not been tested on device.
-
-The Asuka fan-art screenshots illustrate the workflow only. The bundled and downloadable example is our original character Mira. No Asuka model or project files are included.
-
-[Build and test](docs/DEVELOPMENT.md) · [License](LICENSE) · [Third-party notice](THIRD_PARTY.md)
+完整演出是独立制作的同人示例，不是单图自动生成的结果。演出文件和截图中的角色不属于 MIT 授权的可复用素材。[English documentation](README.en.md)

@@ -1,0 +1,39 @@
+[简体中文](README.md)　·　[繁體中文](README.zh-TW.md)　·　[English](README.en.md)　·　[日本語](README.ja.md)　·　[한국어](README.ko.md)
+
+# OnePicLive
+
+**手持ちの立ち絵をブラウザで動かせます。AI は不要です。** 両目と口の位置を合わせて、Live2D モデルやレイヤー付き PSD を書き出せます。登録、API キー、Python、学習済みモデルは不要です。画像は端末内で処理されます。
+
+[**エディターを開く**](https://lennyy1116-a11y.github.io/OnePicLive/?lang=ja) · [**オフライン版**](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest/download/OnePicLive.html) · [**手紙の演出を体験**](https://lennyy1116-a11y.github.io/OnePicLive/showcase/letter.html?lang=ja) · [**動きを動画で見る**](https://lennyy1116-a11y.github.io/OnePicLive/showcase/letter.mp4)
+
+## どこまで自動でできる？
+
+**基本のポートレート**では、軽い顔の向きの変化、まばたき、視線、口の開閉、呼吸、髪の揺れを作れます。完成したイラストを用意し、3 点の位置を確認してください。
+
+**『出せなかった手紙』**は別途制作したファン作品です。53 レイヤーと 33 パラメータを使い、指の動きや分岐を個別に作りました。隠れていた部分の加筆には画像生成 AI も使いましたが、再生やツールの利用に AI は必要ありません。
+
+![OnePicLive · Asuka](docs/asuka-studio.jpg)
+
+> 画像の衣装、手のポーズ、封筒は読み込み前から絵に含まれ、背景もあらかじめ切り抜いています。目と口の調整画面は実際のプレビューです。同梱のサンプルはオリジナルキャラクターの Mira です。
+
+差し出された封筒をクリックして受け取り、手紙を開いてください。しばらく待つと、手紙を引っ込めます。ひまわりの髪飾りにも触れてみてください。無音の体験版は 5 言語対応。MP4 は手渡しの動作全体（7.6 秒）で、分岐は体験版のみです。
+
+## はじめて使うとき
+
+1. 正面を向いた 1 人の立ち絵（PNG・JPG・WebP）を開きます。両目を開き、口を閉じた透過画像がおすすめです。
+2. 自動で付いた印を確認し、必要なら画面左の目、右の目、口の中心の順にクリックします。まつげは含め、眉は含めません。閉じた目と開いた口を確認して調整します。
+3. 適用してプレビューします。挨拶、カーソルへの追従、手動調整を試せます。音声合成はありません。
+4. モデルの ZIP を展開し、フォルダー構成を変えずに Cubism 5 対応環境で `Portrait.model3.json` を読み込みます。再編集には `.onepic` を保存してください。
+5. オフライン版はダウンロードした HTML をデスクトップブラウザで開きます。コードが表示された場合は [Releases](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest) の ZIP を展開してください。
+
+![OnePicLive · 1-2-3](docs/asuka-quickstart.jpg)
+
+## 出力と制約
+
+基本モデルは 12 パラメータ、10 デフォーマ、7 アートメッシュ、2 モーション、3 表情、物理演算 1 グループ。2048 × 2048 の PSD はベース、両目、両目の閉じ線、閉じた口、開いた口の 7 枚です。髪や肩は領域単位で変形し、隠れた面の自動描画は行いません。
+
+`.onepic` には背景を含む変換後の画像が入ります。共有時はご注意ください。`.cmo3` と `.can3` の出力には対応していません。Cubism Core と Web Framework でモデルとモーションを読み込み確認済みです。VTube Studio での実機トラッキングは未検証です。
+
+アスカのスクリーンショットとファン作品の演出はデモ専用で、MIT ライセンスの対象外です。
+
+[Mira ZIP](https://github.com/lennyy1116-a11y/OnePicLive/releases/latest/download/OnePicLive-Mira.zip) · [Developer notes](docs/DEVELOPMENT.md) · [MIT](LICENSE) · [Notices](THIRD_PARTY.md)
